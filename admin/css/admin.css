@@ -2952,7 +2952,9 @@ a {
     calc(100% - 16px) 17px,
     calc(100% - 11px) 17px;
   background-repeat: no-repeat;
-  background-size: 5px 5px, 5px 5px;
+  background-size:
+    5px 5px,
+    5px 5px;
   color: #204e70;
   font-family: "DM Sans", Arial, sans-serif;
   font-size: 11px;
@@ -3042,13 +3044,17 @@ a {
     calc(100% - 14px) 15px,
     calc(100% - 9px) 15px;
   background-repeat: no-repeat;
-  background-size: 5px 5px, 5px 5px;
+  background-size:
+    5px 5px,
+    5px 5px;
   color: #204e70;
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .delivery-status-select:hover {
@@ -3095,7 +3101,10 @@ a {
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 .delivery-update-button i {
@@ -3153,4 +3162,81 @@ a {
 .delivery-delivered {
   background: #dcfce7;
   color: #15803d;
+}
+
+/* =================================
+   CONTACT MESSAGE REPLY HISTORY
+================================= */
+
+.reply-history-item {
+  padding: 20px;
+  margin-bottom: 16px;
+  background: #f8fbff;
+  border: 1px solid #dce8f2;
+  border-radius: 10px;
+}
+
+.reply-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.reply-history-header > div {
+  font-size: 14px;
+  color: #34495e;
+  overflow-wrap: anywhere;
+}
+
+.reply-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.status-sent {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.reply-history-item > p {
+  margin: 10px 0;
+  font-size: 13px;
+  color: #526477;
+}
+
+.reply-history-message {
+  margin-top: 15px;
+  padding: 15px;
+  background: #ffffff;
+  border: 1px solid #e2eaf2;
+  border-radius: 8px;
+  color: #263746;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .reply-history-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

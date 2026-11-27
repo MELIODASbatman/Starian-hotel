@@ -43,7 +43,7 @@ if (!$contactMessage) {
 
 // Fetch previous replies
 $replyStmt = $conn->prepare("
-    SELECT reply_message, email_status, sent_at, created_at
+    SELECT recipient_email, reply_message, email_status, sent_at, created_at
     FROM contact_message_replies
     WHERE contact_message_id = ?
     ORDER BY id DESC
@@ -198,6 +198,36 @@ $replyStmt->close();
 
           <div>
             <h1>Reply to Customer</h1>
+
+            <?php if (isset($_GET["success"]) && $_GET["success"] === "sent"): ?>
+
+              <div class="alert alert-success">
+                <i class="fa-solid fa-circle-check"></i>
+                Email reply sent successfully!
+              </div>
+
+            <?php elseif (isset($_GET["error"]) && $_GET["error"] === "send_failed"): ?>
+
+              <div class="alert alert-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                Email could not be sent. Your reply has been saved. Please try again.
+              </div>
+
+            <?php elseif (isset($_GET["error"]) && $_GET["error"] === "save_failed"): ?>
+
+              <div class="alert alert-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                Your reply could not be saved. Please try again.
+              </div>
+
+            <?php elseif (isset($_GET["error"]) && $_GET["error"] === "invalid_email"): ?>
+
+              <div class="alert alert-error">
+                The customer's email address is invalid.
+              </div>
+
+            <?php endif; ?>
+
             <p>Respond to the customer's contact enquiry.</p>
           </div>
 
@@ -309,27 +339,76 @@ $replyStmt->close();
             <small><?php echo count($previousReplies); ?> replies</small>
           </div>
 
+
           <?php if ($previousReplies): ?>
 
             <?php foreach ($previousReplies as $reply): ?>
 
-              <div class="contact-message-content">
+              <?php
+              $statusClass = "status-pending";
+
+              if ($reply["email_status"] === "sent") {
+                $statusClass = "status-sent";
+              } elseif ($reply["email_status"] === "failed") {
+                $statusClass = "status-failed";
+              }
+              ?>
+
+              <div class="contact-message-content reply-history-item">
+
+                <div class="reply-history-header">
+
+                  <div>
+                    <strong>Reply to:</strong>
+
+                    <?php echo htmlspecialchars(
+                      $reply["recipient_email"],
+                      ENT_QUOTES,
+                      "UTF-8"
+                    ); ?>
+                  </div>
+
+                  <span class="reply-status <?php echo $statusClass; ?>">
+                    <?php echo htmlspecialchars(
+                      ucfirst($reply["email_status"]),
+                      ENT_QUOTES,
+                      "UTF-8"
+                    ); ?>
+                  </span>
+
+                </div>
 
                 <p>
                   <strong>Reply date:</strong>
-                  <?php echo htmlspecialchars($reply["created_at"], ENT_QUOTES, "UTF-8"); ?>
+
+                  <?php echo htmlspecialchars(
+                    $reply["created_at"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                  ); ?>
                 </p>
 
-                <p>
-                  <?php echo nl2br(htmlspecialchars($reply["reply_message"], ENT_QUOTES, "UTF-8")); ?>
-                </p>
+                <?php if (!empty($reply["sent_at"])): ?>
 
-                <p>
-                  <strong>Email status:</strong>
-                  <?php echo htmlspecialchars(ucfirst($reply["email_status"]), ENT_QUOTES, "UTF-8"); ?>
-                </p>
+                  <p>
+                    <strong>Sent at:</strong>
 
-                <hr>
+                    <?php echo htmlspecialchars(
+                      $reply["sent_at"],
+                      ENT_QUOTES,
+                      "UTF-8"
+                    ); ?>
+                  </p>
+
+                <?php endif; ?>
+
+                <div class="reply-history-message">
+                  <?php echo nl2br(htmlspecialchars(
+                    $reply["reply_message"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                  )); ?>
+                </div>
 
               </div>
 
@@ -340,6 +419,7 @@ $replyStmt->close();
             <p>No replies have been sent to this customer yet.</p>
 
           <?php endif; ?>
+
 
         </section>
 
