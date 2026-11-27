@@ -6,23 +6,53 @@ $notificationUnreadCount = 0;
 $notificationMessages = [];
 $notificationLoadFailed = false;
 
+// Count unread contact messages and menu notifications
 $notificationCountResult = $conn->query("
-    SELECT COUNT(*) AS unread_count
-    FROM contact_messages
-    WHERE message_status = 'unread'
+    SELECT
+        (
+            SELECT COUNT(*)
+            FROM contact_messages
+            WHERE message_status = 'unread'
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM admin_notifications
+            WHERE is_read = 0
+        ) AS unread_count
 ");
 
 if ($notificationCountResult) {
   $notificationUnreadCount = (int) $notificationCountResult->fetch_assoc()["unread_count"];
 } else {
-  error_log("Unable to count unread contact messages: " . $conn->error);
+  error_log("Unable to count notifications: " . $conn->error);
   $notificationLoadFailed = true;
 }
 
+// Retrieve the latest five notifications from both tables
 $notificationListResult = $conn->query("
-    SELECT id, name, message
-    FROM contact_messages
-    WHERE message_status = 'unread'
+    SELECT *
+    FROM (
+        SELECT
+            id,
+            CONCAT('New message from ', name) AS title,
+            message,
+            'contact' AS notification_type,
+            created_at
+        FROM contact_messages
+        WHERE message_status = 'unread'
+
+        UNION ALL
+
+        SELECT
+            id,
+            title,
+            message,
+            notification_type,
+            created_at
+        FROM admin_notifications
+        WHERE is_read = 0
+    ) AS all_notifications
     ORDER BY created_at DESC, id DESC
     LIMIT 5
 ");
@@ -32,9 +62,10 @@ if ($notificationListResult) {
     $notificationMessages[] = $notification;
   }
 } else {
-  error_log("Unable to load unread contact messages: " . $conn->error);
+  error_log("Unable to load notifications: " . $conn->error);
   $notificationLoadFailed = true;
 }
+
 ?>
 <div class="notification-wrapper">
   <button
@@ -69,17 +100,43 @@ if ($notificationListResult) {
         </p>
       <?php elseif ($notificationMessages): ?>
         <?php foreach ($notificationMessages as $notification): ?>
-          <a class="notification-item" href="contact-messages.php">
+          <a
+            class="notification-item"
+            href="<?php
+                  echo $notification["notification_type"] === "contact"
+                    ? "contact-messages.php"
+                    : "menu-orders.php";
+                  ?>">
             <span class="notification-item-icon">
-              <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+              <i
+                class="<?php
+                        echo $notification["notification_type"] === "contact"
+                          ? "fa-regular fa-envelope"
+                          : "fa-solid fa-utensils";
+                        ?>"
+                aria-hidden="true"></i>
             </span>
+
             <span class="notification-item-content">
-              <strong><?php echo htmlspecialchars($notification["name"], ENT_QUOTES, "UTF-8"); ?></strong>
+              <strong>
+                <?php
+                echo htmlspecialchars(
+                  $notification["title"],
+                  ENT_QUOTES,
+                  "UTF-8"
+                );
+                ?>
+              </strong>
+
               <small>
                 <?php
-                $preview = trim((string) $notification["message"]);
                 echo htmlspecialchars(
-                  mb_strimwidth($preview, 0, 75, "..."),
+                  mb_strimwidth(
+                    trim((string) $notification["message"]),
+                    0,
+                    75,
+                    "..."
+                  ),
                   ENT_QUOTES,
                   "UTF-8"
                 );

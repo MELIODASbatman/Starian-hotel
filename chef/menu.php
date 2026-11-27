@@ -73,7 +73,7 @@ foreach ($categories as $index => $category) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css" />
+  <link rel="stylesheet" href="css/chef.css?v=20261127" />
 </head>
 
 <body>
@@ -81,7 +81,7 @@ foreach ($categories as $index => $category) {
     <input class="menu-checkbox" type="checkbox" id="chef-menu" />
 
     <header class="topbar">
-      <a class="brand" href="index.html" aria-label="Sunrise Hotel home">
+      <a class="brand" href="index.php" aria-label="Sunrise Hotel home">
         <img src="../img/starianlogo.png" alt="" />
         <span>Sunrise <strong>Hotel</strong></span>
       </a>
@@ -110,10 +110,10 @@ foreach ($categories as $index => $category) {
         <span>Chef</span>
       </div>
       <nav class="side-nav" aria-label="Chef navigation">
-        <a href="index.html"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>
-        <a href="orders.html"><i class="fa-solid fa-utensils"></i><span>Orders</span></a>
-        <a href="stock.html"><i class="fa-solid fa-cube"></i><span>Stock</span></a>
-        <a class="active" href="menu.html" aria-current="page">
+        <a href="index.php"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>
+        <a href="orders.php"><i class="fa-solid fa-utensils"></i><span>Orders</span></a>
+        <a href="stock.php"><i class="fa-solid fa-cube"></i><span>Stock</span></a>
+        <a class="active" href="menu.php" aria-current="page">
           <i class="fa-solid fa-bell-concierge"></i><span>Menu</span>
         </a>
         <a href="#settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
@@ -122,14 +122,26 @@ foreach ($categories as $index => $category) {
     </aside>
 
     <main class="main-content chef-menu-page">
-      <?php if (isset($_GET["success"]) && $_GET["success"] === "added"): ?>
+      <?php if (isset($_GET["success"])): ?>
 
-        <div class="success-message">
-          <i class="fa-solid fa-circle-check"></i>
-          Food item added successfully!
-        </div>
+        <?php if ($_GET["success"] === "added"): ?>
+
+          <div class="success-message" role="status" aria-live="polite">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>Food item added successfully!</span>
+          </div>
+
+        <?php elseif ($_GET["success"] === "updated"): ?>
+
+          <div class="success-message" role="status" aria-live="polite">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>Food item updated successfully!</span>
+          </div>
+
+        <?php endif; ?>
 
       <?php endif; ?>
+
       <div class="chef-menu-heading">
         <div class="chef-menu-title">
           <i class="fa-solid fa-bell-concierge" aria-hidden="true"></i>
@@ -182,9 +194,13 @@ foreach ($categories as $index => $category) {
                     <?php echo $isAvailable ? "Available" : "Unavailable"; ?>
                   </span>
                   <div class="food-card-actions">
-                    <button class="edit-food-button" type="button" aria-label="Edit <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
+                    <a class="edit-food-button"
+                      href="edit-food.php?id=<?php echo (int) $item['id']; ?>"
+                      aria-label="Edit <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
+
                       <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
-                    </button>
+
+                    </a>
                     <button class="delete-food-button" type="button" aria-label="Delete <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
                       <i class="fa-solid fa-trash" aria-hidden="true"></i> Delete
                     </button>
@@ -197,6 +213,14 @@ foreach ($categories as $index => $category) {
       <?php endforeach; ?>
     </main>
   </div>
+  <script>
+    document.querySelectorAll(".success-message").forEach((message) => {
+      window.setTimeout(() => {
+        message.classList.add("success-message-dismissed");
+        window.setTimeout(() => message.remove(), 350);
+      }, 5000);
+    });
+  </script>
 </body>
 
 </html>

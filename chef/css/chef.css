@@ -568,7 +568,8 @@ button {
   border-top: 1px solid #e8eef7;
 }
 
-.food-card-actions button {
+.food-card-actions button,
+.food-card-actions a {
   display: inline-flex;
   min-height: 30px;
   align-items: center;
@@ -579,6 +580,8 @@ button {
   border-radius: 8px;
   font-size: 12px;
   font-weight: 800;
+  text-decoration: none;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .edit-food-button {
@@ -588,6 +591,12 @@ button {
 
 .edit-food-button:hover {
   background: #c3dbff;
+}
+
+.edit-food-button:focus-visible,
+.delete-food-button:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.35);
+  outline-offset: 2px;
 }
 
 .delete-food-button {
@@ -1007,7 +1016,8 @@ tbody td {
     font-size: 11px;
   }
 
-  .food-card-actions button {
+  .food-card-actions button,
+  .food-card-actions a {
     gap: 4px;
     padding: 4px 8px;
     font-size: 11px;
@@ -1163,19 +1173,58 @@ tbody td {
 .success-message {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  margin-bottom: 20px;
-  background: #dcfce7;
-  color: #166534;
-  border: 1px solid #bbf7d0;
-  border-radius: 8px;
+  gap: 12px;
+  max-height: 100px;
+  overflow: hidden;
+  padding: 14px 16px;
+  margin: 0 0 20px;
+  border: 1px solid #b8e9ca;
+  border-left: 4px solid #20ad67;
+  border-radius: 11px;
+  background: linear-gradient(105deg, #f0fff5, #e1f8e9);
+  box-shadow: 0 4px 12px rgba(20, 112, 62, 0.09);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
+  transition:
+    max-height 0.3s ease,
+    margin 0.3s ease,
+    padding 0.3s ease,
+    border-width 0.3s ease,
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.success-message-dismissed {
+  max-height: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+  opacity: 0;
+  transform: translateY(-6px);
 }
 
 .success-message i {
-  font-size: 18px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: #20ad67;
+  color: #fff;
+  font-size: 16px;
+}
+
+.success-message span {
+  color: #166534;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .success-message {
+    transition: none;
+  }
 }
 
 /* Add New Food Form */
@@ -1270,6 +1319,17 @@ tbody td {
   margin-top: 7px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.chef-current-food-image {
+  display: block;
+  width: min(100%, 260px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid #d5e6ff;
+  border-radius: 10px;
+  background: #f0f6ff;
+  box-shadow: 0 3px 9px rgba(29, 86, 148, 0.1);
 }
 
 .chef-food-price-input {

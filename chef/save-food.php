@@ -119,17 +119,52 @@ $stmt->bind_param(
 
 if ($stmt->execute()) {
 
-  $stmt->close();
+    // Get the ID of the newly added food item
+    $newFoodId = $conn->insert_id;
 
-  // Redirect back to the menu
-  header("Location: menu.php?success=added");
-  exit;
+    $stmt->close();
+
+    // Notify the administrator about the new menu item
+    $notificationTitle = "New menu item added";
+    $notificationMessage = $foodName . " was added to the food menu.";
+    $notificationType = "menu_added";
+
+    $notificationStmt = $conn->prepare("
+        INSERT INTO admin_notifications
+        (title, message, notification_type, related_id)
+        VALUES (?, ?, ?, ?)
+    ");
+
+    if ($notificationStmt) {
+
+        $notificationStmt->bind_param(
+            "sssi",
+            $notificationTitle,
+            $notificationMessage,
+            $notificationType,
+            $newFoodId
+        );
+
+        if (!$notificationStmt->execute()) {
+            error_log("Menu notification error: " . $notificationStmt->error);
+        }
+
+        $notificationStmt->close();
+
+    } else {
+        error_log("Unable to prepare menu notification: " . $conn->error);
+    }
+
+    // Redirect back to the menu
+    header("Location: menu.php?success=added");
+    exit;
+
 } else {
 
-  // Remove uploaded image if database insertion fails
-  unlink($imageDestination);
+    // Remove uploaded image if database insertion fails
+    unlink($imageDestination);
 
-  $stmt->close();
+    $stmt->close();
 
-  exit("Unable to save the food item.");
+    exit("Unable to save the food item.");
 }
