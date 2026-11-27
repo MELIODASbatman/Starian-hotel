@@ -1,4 +1,3 @@
-
 <?php
 
 // Protect this page - administrators only
@@ -25,6 +24,20 @@ if (
 ) {
   die("Invalid security token. Please go back and try again.");
 }
+
+// Verify one-time reply submission token
+$submissionToken = $_POST["submission_token"] ?? "";
+
+if (
+  empty($_SESSION["reply_submission_token"]) ||
+  !hash_equals($_SESSION["reply_submission_token"], $submissionToken)
+) {
+  header("Location: contact-messages.php");
+  exit;
+}
+
+// Consume the token so it cannot be reused
+unset($_SESSION["reply_submission_token"]);
 
 // Get submitted information
 $messageId = filter_input(INPUT_POST, "message_id", FILTER_VALIDATE_INT);

@@ -11,6 +11,11 @@ if (empty($_SESSION["contact_messages_csrf_token"])) {
   $_SESSION["contact_messages_csrf_token"] = bin2hex(random_bytes(32));
 }
 
+// Generate one-time reply submission token
+if (empty($_SESSION["reply_submission_token"])) {
+  $_SESSION["reply_submission_token"] = bin2hex(random_bytes(32));
+}
+
 // Get the contact message ID
 $messageId = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
@@ -201,29 +206,42 @@ $replyStmt->close();
 
             <?php if (isset($_GET["success"]) && $_GET["success"] === "sent"): ?>
 
-              <div class="alert alert-success">
-                <i class="fa-solid fa-circle-check"></i>
-                Email reply sent successfully!
+              <div class="room-form-alert success staff-toast" role="status" aria-live="polite">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span class="staff-toast-message">Email reply sent successfully!</span>
+                <button class="staff-toast-dismiss" type="button" aria-label="Dismiss notification">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
               </div>
 
             <?php elseif (isset($_GET["error"]) && $_GET["error"] === "send_failed"): ?>
 
-              <div class="alert alert-error">
-                <i class="fa-solid fa-circle-exclamation"></i>
-                Email could not be sent. Your reply has been saved. Please try again.
+              <div class="room-form-alert staff-toast" role="alert">
+                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                <span class="staff-toast-message">Email could not be sent. Your reply has been saved. Please try again.</span>
+                <button class="staff-toast-dismiss" type="button" aria-label="Dismiss notification">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
               </div>
 
             <?php elseif (isset($_GET["error"]) && $_GET["error"] === "save_failed"): ?>
 
-              <div class="alert alert-error">
-                <i class="fa-solid fa-circle-exclamation"></i>
-                Your reply could not be saved. Please try again.
+              <div class="room-form-alert staff-toast" role="alert">
+                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                <span class="staff-toast-message">Your reply could not be saved. Please try again.</span>
+                <button class="staff-toast-dismiss" type="button" aria-label="Dismiss notification">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
               </div>
 
             <?php elseif (isset($_GET["error"]) && $_GET["error"] === "invalid_email"): ?>
 
-              <div class="alert alert-error">
-                The customer's email address is invalid.
+              <div class="room-form-alert staff-toast" role="alert">
+                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                <span class="staff-toast-message">The customer's email address is invalid.</span>
+                <button class="staff-toast-dismiss" type="button" aria-label="Dismiss notification">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
               </div>
 
             <?php endif; ?>
@@ -292,6 +310,11 @@ $replyStmt->close();
               type="hidden"
               name="csrf_token"
               value="<?php echo htmlspecialchars($_SESSION["contact_messages_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+
+            <input
+              type="hidden"
+              name="submission_token"
+              value="<?php echo htmlspecialchars($_SESSION["reply_submission_token"], ENT_QUOTES, "UTF-8"); ?>">
 
             <input
               type="hidden"
