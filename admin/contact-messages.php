@@ -170,6 +170,14 @@ while ($row = $result->fetch_assoc()) {
                         ?>
                       </td>
                       <td>
+
+                        <a
+                          class="button-secondary contact-message-reply-button"
+                          href="reply-contact-message.php?id=<?php echo (int) $message['id']; ?>">
+                          <i class="fa-solid fa-reply" aria-hidden="true"></i>
+                          Reply
+                        </a>
+
                         <?php if ($message["message_status"] === "unread"): ?>
 
                           <form
@@ -222,6 +230,7 @@ while ($row = $result->fetch_assoc()) {
                         </form>
 
                       </td>
+
                     </tr>
                   <?php endforeach; ?>
                 </tbody>
