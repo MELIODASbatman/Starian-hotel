@@ -3,9 +3,94 @@ require_once __DIR__ . "/includes/auth.php";
 
 // Get the logged-in chef's ID
 $chefId = (int) $_SESSION["user_id"];
+// Generate CSRF token for staff message replies
+if (empty($_SESSION["chef_reply_csrf_token"])) {
+  $_SESSION["chef_reply_csrf_token"] = bin2hex(random_bytes(32));
+}
+
+$replyError = "";
+$replySuccess = "";
+
+if (isset($_GET["replied"]) && $_GET["replied"] === "1") {
+  $replySuccess = "Your reply was sent successfully.";
+}
+
 $messages = [];
 $selectedMessage = null;
 $selectedMessageId = null;
+$conversationMessages = [];
+
+// Handle chef reply submission
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["send_reply"])) {
+
+  $originalMessageId = filter_var(
+    $_POST["original_message_id"] ?? "",
+    FILTER_VALIDATE_INT
+  );
+
+  $replyMessage = trim($_POST["reply_message"] ?? "");
+  $csrfToken = $_POST["csrf_token"] ?? "";
+
+  if (
+    !is_string($csrfToken) ||
+    !hash_equals($_SESSION["chef_reply_csrf_token"], $csrfToken)
+  ) {
+    $replyError = "Invalid form submission. Please refresh and try again.";
+  } elseif (!$originalMessageId || $originalMessageId < 1) {
+    $replyError = "Invalid original message.";
+  } elseif ($replyMessage === "") {
+    $replyError = "Please enter your reply.";
+  } else {
+
+    // Find the original message and its administrator
+    $originalStmt = $conn->prepare("
+            SELECT id, sender_id, subject
+            FROM staff_messages
+            WHERE id = ? AND recipient_id = ?
+            LIMIT 1
+        ");
+
+    $originalStmt->bind_param("ii", $originalMessageId, $chefId);
+    $originalStmt->execute();
+
+    $original = $originalStmt->get_result()->fetch_assoc();
+    $originalStmt->close();
+
+    if (!$original) {
+      $replyError = "Original message not found.";
+    } else {
+
+      $adminId = (int) $original["sender_id"];
+      $subject = $original["subject"];
+
+      $replyStmt = $conn->prepare("
+                INSERT INTO staff_messages
+                    (sender_id, recipient_id, parent_message_id, subject, message, is_read)
+                VALUES (?, ?, ?, ?, ?, 0)
+            ");
+
+      $replyStmt->bind_param(
+        "iiiss",
+        $chefId,
+        $adminId,
+        $originalMessageId,
+        $subject,
+        $replyMessage
+      );
+
+      if ($replyStmt->execute()) {
+        $replyStmt->close();
+
+        header("Location: messages.php?id=" . $originalMessageId . "&replied=1");
+        exit;
+      } else {
+        error_log("Chef reply error: " . $replyStmt->error);
+        $replyError = "Unable to send your reply. Please try again.";
+        $replyStmt->close();
+      }
+    }
+  }
+}
 
 if (array_key_exists("id", $_GET)) {
   $selectedMessageId = filter_var($_GET["id"], FILTER_VALIDATE_INT);
@@ -17,6 +102,7 @@ if (array_key_exists("id", $_GET)) {
   $selectedStmt = $conn->prepare("
       SELECT
           sm.id,
+          sm.sender_id,
           sm.subject,
           sm.message,
           sm.is_read,
@@ -73,6 +159,49 @@ if (array_key_exists("id", $_GET)) {
     $markReadStmt->close();
     $selectedMessage["is_read"] = 1;
   }
+  // Load the complete conversation
+  $conversationStmt = $conn->prepare("
+    SELECT
+        sm.id,
+        sm.sender_id,
+        sm.recipient_id,
+        sm.parent_message_id,
+        sm.subject,
+        sm.message,
+        sm.created_at,
+        u.fullname AS sender_name
+    FROM staff_messages sm
+    INNER JOIN users u ON sm.sender_id = u.id
+    WHERE sm.id = ? OR sm.parent_message_id = ?
+    ORDER BY sm.created_at ASC, sm.id ASC
+");
+
+  if (!$conversationStmt) {
+    error_log("Unable to prepare chef conversation: " . $conn->error);
+    http_response_code(500);
+    exit("Unable to load conversation.");
+  }
+
+  $conversationStmt->bind_param(
+    "ii",
+    $selectedMessageId,
+    $selectedMessageId
+  );
+
+  if (!$conversationStmt->execute()) {
+    error_log("Unable to load chef conversation: " . $conversationStmt->error);
+    $conversationStmt->close();
+    http_response_code(500);
+    exit("Unable to load conversation.");
+  }
+
+  $conversationResult = $conversationStmt->get_result();
+
+  while ($conversationRow = $conversationResult->fetch_assoc()) {
+    $conversationMessages[] = $conversationRow;
+  }
+
+  $conversationStmt->close();
 }
 
 $messagesStmt = $conn->prepare("
@@ -235,21 +364,46 @@ $messagesStmt->close();
 
         <?php if ($selectedMessage): ?>
 
-          <article class="chef-message-card">
-            <div class="chef-message-header">
-              <div>
-                <h2><?php echo htmlspecialchars($selectedMessage["subject"], ENT_QUOTES, "UTF-8"); ?></h2>
-                <span>From: <?php echo htmlspecialchars($selectedMessage["sender_name"], ENT_QUOTES, "UTF-8"); ?></span>
-              </div>
-              <span class="message-read-badge">Read</span>
-            </div>
-            <p class="chef-message-content"><?php echo nl2br(htmlspecialchars($selectedMessage["message"], ENT_QUOTES, "UTF-8")); ?></p>
-            <div class="chef-message-date">
-              <i class="fa-regular fa-clock"></i>
-              <?php echo htmlspecialchars(date("d M Y, h:i A", strtotime($selectedMessage["created_at"])), ENT_QUOTES, "UTF-8"); ?>
-            </div>
-          </article>
+          <?php foreach ($conversationMessages as $conversationMessage): ?>
 
+            <article class="chef-message-card">
+
+              <div class="chef-message-header">
+                <div>
+                  <h2>
+                    <?php echo htmlspecialchars($conversationMessage["subject"], ENT_QUOTES, "UTF-8"); ?>
+                  </h2>
+
+                  <span>
+                    From:
+                    <?php echo htmlspecialchars($conversationMessage["sender_name"], ENT_QUOTES, "UTF-8"); ?>
+                  </span>
+                </div>
+
+                <?php if ((int) $conversationMessage["sender_id"] === $chefId): ?>
+                  <span class="message-read-badge">Your Reply</span>
+                <?php else: ?>
+                  <span class="message-unread-badge">Administrator</span>
+                <?php endif; ?>
+              </div>
+
+              <p class="chef-message-content">
+                <?php echo nl2br(htmlspecialchars($conversationMessage["message"], ENT_QUOTES, "UTF-8")); ?>
+              </p>
+
+              <div class="chef-message-date">
+                <i class="fa-regular fa-clock"></i>
+
+                <?php echo htmlspecialchars(
+                  date("d M Y, h:i A", strtotime($conversationMessage["created_at"])),
+                  ENT_QUOTES,
+                  "UTF-8"
+                ); ?>
+              </div>
+
+            </article>
+
+          <?php endforeach; ?>
         <?php elseif (empty($messages)): ?>
 
           <div class="empty-messages">
@@ -271,8 +425,8 @@ $messagesStmt->close();
               <div class="chef-message-header">
                 <div>
                   <h2><a href="messages.php?id=<?php echo (int) $message["id"]; ?>">
-                    <?php echo htmlspecialchars($message["subject"], ENT_QUOTES, "UTF-8"); ?>
-                  </a></h2>
+                      <?php echo htmlspecialchars($message["subject"], ENT_QUOTES, "UTF-8"); ?>
+                    </a></h2>
                   <span>From: <?php echo htmlspecialchars($message["sender_name"], ENT_QUOTES, "UTF-8"); ?></span>
                 </div>
                 <?php if ((int) $message["is_read"] === 0): ?>
@@ -288,6 +442,7 @@ $messagesStmt->close();
                 <i class="fa-regular fa-clock"></i>
                 <?php echo htmlspecialchars(date("d M Y, h:i A", strtotime($message["created_at"])), ENT_QUOTES, "UTF-8"); ?>
               </div>
+
             </article>
 
           <?php endforeach; ?>
