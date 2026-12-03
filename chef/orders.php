@@ -11,7 +11,7 @@
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css" />
+  <link rel="stylesheet" href="css/chef.css?v=20261203-notifications" />
 </head>
 
 <body>
@@ -27,9 +27,7 @@
         <i class="fa-solid fa-bars"></i>
       </label>
       <div class="topbar-actions">
-        <button class="notification-button" type="button" aria-label="2 notifications">
-          <i class="fa-solid fa-bell"></i><span>2</span>
-        </button>
+        <?php require __DIR__ . "/includes/notification-widget.php"; ?>
         <button class="account-button" type="button">
           <span class="account-avatar" aria-hidden="true">👨‍🍳</span>
           <span>Chef Daniel</span>
@@ -56,9 +54,8 @@
         </a>
         <a href="stock.php"><i class="fa-solid fa-cube"></i><span>Stock</span></a>
         <a href="menu.php"><i class="fa-solid fa-bell-concierge"></i><span>Menu</span></a>
-        <a href="#settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
-      </nav>
-      <p class="sidebar-motto">Good Food<br />Great Stay<span>Better Moments</span></p>
+        <a href="messages.php"><i class="fa-solid fa-envelope"></i><span>Messages</span></a>
+        <p class="sidebar-motto">Good Food<br />Great Stay<span>Better Moments</span></p>
     </aside>
 
     <main class="main-content orders-page">

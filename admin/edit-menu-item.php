@@ -3,31 +3,36 @@ require_once __DIR__ . "/includes/auth.php";
 require_once __DIR__ . "/../php/db.php";
 
 $categories = require __DIR__ . "/../php/menu_categories.php";
-
 $adminName = $_SESSION["fullname"] ?? "Administrator";
-
 $message = "";
 $messageType = "";
 
-// Get the menu item ID
-$id = filter_var(
-  $_POST["id"] ?? $_GET["id"] ?? "",
-  FILTER_VALIDATE_INT
-);
-
+$id = filter_var($_GET["id"] ?? null, FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
-  die("Invalid menu item ID.");
+  http_response_code(400);
+  exit("Invalid menu item ID.");
 }
 
-// Fetch the existing menu item
 $stmt = $conn->prepare("
     SELECT id, food_name, description, category, price, image, is_available
     FROM food_menu
     WHERE id = ?
+    LIMIT 1
 ");
 
+if (!$stmt) {
+  error_log("Unable to prepare menu item lookup: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load this menu item right now.");
+}
+
 $stmt->bind_param("i", $id);
-$stmt->execute();
+if (!$stmt->execute()) {
+  error_log("Unable to load menu item: " . $stmt->error);
+  $stmt->close();
+  http_response_code(500);
+  exit("Unable to load this menu item right now.");
+}
 
 $result = $stmt->get_result();
 $item = $result->fetch_assoc();
@@ -35,157 +40,25 @@ $item = $result->fetch_assoc();
 $stmt->close();
 
 if (!$item) {
-  die("Menu item not found.");
+  http_response_code(404);
+  exit("Menu item not found.");
 }
 
-// Display success message after updating
-if (isset($_GET["updated"]) && $_GET["updated"] === "1") {
+$formValues = [];
+$flash = $_SESSION["menu_item_form_flash"] ?? null;
+unset($_SESSION["menu_item_form_flash"]);
+
+if (is_array($flash) && (int) ($flash["id"] ?? 0) === $id) {
+  $message = is_string($flash["message"] ?? null) ? $flash["message"] : "";
+  $messageType = "error";
+  $formValues = is_array($flash["values"] ?? null) ? $flash["values"] : [];
+} elseif (isset($_GET["updated"]) && $_GET["updated"] === "1") {
   $message = "Menu item updated successfully!";
   $messageType = "success";
 }
 
-// Process menu item update
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
-  $foodName = trim($_POST["food_name"] ?? "");
-  $description = trim($_POST["description"] ?? "");
-  $category = trim($_POST["category"] ?? "");
-  $price = $_POST["price"] ?? "";
-  $availability = $_POST["is_available"] ?? "";
-
-  // Keep submitted values in the form if validation fails
-  $item["food_name"] = $foodName;
-  $item["description"] = $description;
-  $item["category"] = $category;
-  $item["price"] = $price;
-  $item["is_available"] = (int) $availability;
-
-  if (
-    $foodName === "" ||
-    $description === "" ||
-    !in_array($category, $categories, true) ||
-    !is_numeric($price) ||
-    !is_finite((float) $price) ||
-    (float) $price <= 0 ||
-    !in_array($availability, ["0", "1"], true)
-  ) {
-    $message = "Please enter valid menu item details.";
-    $messageType = "error";
-  } else {
-
-    // Keep the current image unless a new one is uploaded
-    $imageName = $item["image"];
-    $newImagePath = null;
-    $uploadError = $_FILES["food_image"]["error"] ?? UPLOAD_ERR_NO_FILE;
-
-    if ($uploadError !== UPLOAD_ERR_NO_FILE) {
-
-      if ($uploadError !== UPLOAD_ERR_OK) {
-        $message = "There was a problem uploading the image.";
-        $messageType = "error";
-      } elseif ($_FILES["food_image"]["size"] > 5 * 1024 * 1024) {
-        $message = "Image size must not exceed 5MB.";
-        $messageType = "error";
-      } else {
-
-        $imageInfo = getimagesize($_FILES["food_image"]["tmp_name"]);
-
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mimeType = $finfo->file($_FILES["food_image"]["tmp_name"]);
-
-        $allowedTypes = [
-          "image/jpeg" => "jpg",
-          "image/png" => "png",
-          "image/webp" => "webp"
-        ];
-
-        if ($imageInfo === false || !isset($allowedTypes[$mimeType])) {
-          $message = "Only JPG, PNG and WEBP images are allowed.";
-          $messageType = "error";
-        } else {
-
-          $extension = $allowedTypes[$mimeType];
-          $imageName = bin2hex(random_bytes(16)) . "." . $extension;
-
-          $uploadDirectory = __DIR__ . "/../img/";
-          $imagePath = $uploadDirectory . $imageName;
-
-          if (!is_dir($uploadDirectory)) {
-            mkdir($uploadDirectory, 0755, true);
-          }
-
-          if (move_uploaded_file(
-            $_FILES["food_image"]["tmp_name"],
-            $imagePath
-          )) {
-            $newImagePath = $imagePath;
-          } else {
-            $message = "Unable to upload the new image.";
-            $messageType = "error";
-          }
-        }
-      }
-    }
-
-    // Update the database if there are no errors
-    if ($message === "") {
-
-      $priceValue = (float) $price;
-      $isAvailable = (int) $availability;
-
-      $updateStmt = $conn->prepare("
-                UPDATE food_menu
-                SET
-                    food_name = ?,
-                    description = ?,
-                    category = ?,
-                    price = ?,
-                    image = ?,
-                    is_available = ?
-                WHERE id = ?
-            ");
-
-      if (!$updateStmt) {
-
-        if ($newImagePath !== null) {
-          unlink($newImagePath);
-        }
-
-        $message = "Unable to prepare the menu item update.";
-        $messageType = "error";
-      } else {
-
-        $updateStmt->bind_param(
-          "sssdsii",
-          $foodName,
-          $description,
-          $category,
-          $priceValue,
-          $imageName,
-          $isAvailable,
-          $id
-        );
-
-        if ($updateStmt->execute()) {
-
-          $updateStmt->close();
-
-          header("Location: edit-menu-item.php?id=" . $id . "&updated=1");
-          exit;
-        } else {
-
-          if ($newImagePath !== null) {
-            unlink($newImagePath);
-          }
-
-          $message = "Unable to update menu item. Please try again.";
-          $messageType = "error";
-
-          $updateStmt->close();
-        }
-      }
-    }
-  }
+if (empty($_SESSION["menu_item_csrf_token"])) {
+  $_SESSION["menu_item_csrf_token"] = bin2hex(random_bytes(32));
 }
 ?>
 
@@ -356,10 +229,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
           <form class="room-form"
             method="POST"
-            action="edit-menu-item.php?id=<?php echo (int) $id; ?>"
+            action="save-menu-item.php"
             enctype="multipart/form-data">
 
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
+            <input
+              type="hidden"
+              name="csrf_token"
+              value="<?php echo htmlspecialchars($_SESSION["menu_item_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
 
             <div class="room-form-grid">
 
@@ -374,7 +251,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                   id="food_name"
                   name="food_name"
                   placeholder="Example: Grilled Chicken"
-                  value="<?= htmlspecialchars($_POST["food_name"] ?? $item["food_name"], ENT_QUOTES, "UTF-8") ?>"
+                  value="<?= htmlspecialchars($formValues["food_name"] ?? $item["food_name"], ENT_QUOTES, "UTF-8") ?>"
                   required>
 
                 <small>Enter the name of the food or drink.</small>
@@ -392,12 +269,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                   name="category"
                   required>
                   <option value="" disabled
-                    <?= empty($_POST["category"]) && empty($item["category"]) ? "selected" : "" ?>>
+                    <?= empty($formValues["category"] ?? $item["category"]) ? "selected" : "" ?>>
                     Select a category
                   </option>
                   <?php foreach ($categories as $option): ?>
                     <option value="<?= htmlspecialchars($option, ENT_QUOTES, "UTF-8") ?>"
-                      <?= ($_POST["category"] ?? $item["category"]) === $option ? "selected" : "" ?>>
+                      <?= ($formValues["category"] ?? $item["category"]) === $option ? "selected" : "" ?>>
                       <?= htmlspecialchars($option, ENT_QUOTES, "UTF-8") ?>
                     </option>
                   <?php endforeach; ?>
@@ -418,7 +295,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                   id="description"
                   rows="4"
                   placeholder="Describe the food or drink..."
-                  required><?= htmlspecialchars($_POST["description"] ?? $item["description"], ENT_QUOTES, "UTF-8") ?></textarea>
+                  required><?= htmlspecialchars($formValues["description"] ?? $item["description"], ENT_QUOTES, "UTF-8") ?></textarea>
 
               </div>
 
@@ -438,7 +315,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     min="0.01"
                     step="0.01"
                     placeholder="450.00"
-                    value="<?= htmlspecialchars($_POST["price"] ?? $item["price"], ENT_QUOTES, "UTF-8") ?>"
+                    value="<?= htmlspecialchars($formValues["price"] ?? $item["price"], ENT_QUOTES, "UTF-8") ?>"
                     required>
                 </div>
 
@@ -455,12 +332,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 <select id="is_available" name="is_available" required>
 
                   <option value="1"
-                    <?= (string) ($_POST["is_available"] ?? $item["is_available"] ?? "1") === "1" ? "selected" : "" ?>>
+                    <?= (string) ($formValues["is_available"] ?? $item["is_available"] ?? "1") === "1" ? "selected" : "" ?>>
                     Available
                   </option>
 
                   <option value="0"
-                    <?= (string) ($_POST["is_available"] ?? $item["is_available"] ?? "1") === "0" ? "selected" : "" ?>>
+                    <?= (string) ($formValues["is_available"] ?? $item["is_available"] ?? "1") === "0" ? "selected" : "" ?>>
                     Unavailable
                   </option>
 

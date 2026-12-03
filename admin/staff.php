@@ -137,9 +137,14 @@ if (isset($_GET["error"]) && isset($errorMessages[$_GET["error"]])) {
             <h1>Staff Management</h1>
             <p>Manage hotel staff members, roles and access.</p>
           </div>
-          <a class="button-primary" href="add-staff.php">
-            <i class="fa-solid fa-plus"></i>Add New Staff
-          </a>
+          <div class="heading-actions">
+            <a class="button-secondary" href="messages.php">
+              <i class="fa-regular fa-paper-plane"></i>Message Staff
+            </a>
+            <a class="button-primary" href="add-staff.php">
+              <i class="fa-solid fa-plus"></i>Add New Staff
+            </a>
+          </div>
         </div>
         <?php if ($successMessage !== ""): ?>
           <div class="room-form-alert success staff-toast" role="status" aria-live="polite">

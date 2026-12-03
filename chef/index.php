@@ -1,3 +1,6 @@
+<?php
+require_once __DIR__ . "/includes/auth.php";
+?>
 <!doctype html>
 <html lang="en">
 
@@ -11,7 +14,7 @@
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css" />
+  <link rel="stylesheet" href="css/chef.css?v=20261203-notifications" />
 </head>
 
 <body>
@@ -27,12 +30,10 @@
         <i class="fa-solid fa-bars"></i>
       </label>
       <div class="topbar-actions">
-        <button class="notification-button" type="button" aria-label="2 notifications">
-          <i class="fa-solid fa-bell"></i><span>2</span>
-        </button>
+        <?php require __DIR__ . "/includes/notification-widget.php"; ?>
         <button class="account-button" type="button">
           <span class="account-avatar"><i class="fa-solid fa-user"></i></span>
-          <span>Chef Daniel</span>
+          <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
           <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
         <a class="logout-button" href="../logout.php">
@@ -44,7 +45,7 @@
     <aside class="sidebar">
       <div class="chef-profile">
         <span class="chef-avatar" aria-hidden="true">👨‍🍳</span>
-        <strong>Chef Daniel</strong>
+        <strong><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></strong>
         <span>Chef</span>
       </div>
       <nav class="side-nav" aria-label="Chef navigation">
@@ -54,7 +55,7 @@
         <a href="orders.php"><i class="fa-solid fa-utensils"></i><span>Orders</span></a>
         <a href="stock.php"><i class="fa-solid fa-cube"></i><span>Stock</span></a>
         <a href="menu.php"><i class="fa-solid fa-bell-concierge"></i><span>Menu</span></a>
-        <a href="#settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
+        <a href="messages.php"><i class="fa-solid fa-envelope"></i><span>Messages</span></a>
       </nav>
       <p class="sidebar-motto">Good Food<br />Great Stay<span>Better Moments</span></p>
     </aside>

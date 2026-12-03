@@ -102,11 +102,9 @@ if ($notificationListResult) {
         <?php foreach ($notificationMessages as $notification): ?>
           <a
             class="notification-item"
-            href="<?php
-                  echo $notification["notification_type"] === "contact"
-                    ? "contact-messages.php"
-                    : "menu-orders.php";
-                  ?>">
+            href="<?php echo $notification["notification_type"] === "contact"
+              ? "contact-messages.php"
+              : "view-notification.php?id=" . (int) $notification["id"]; ?>">
             <span class="notification-item-icon">
               <i
                 class="<?php

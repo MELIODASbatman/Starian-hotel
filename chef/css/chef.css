@@ -138,6 +138,107 @@ button {
   font-weight: 800;
 }
 
+.chef-notification-wrapper {
+  position: relative;
+  z-index: 8;
+}
+
+.chef-notification-wrapper > summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+}
+
+.chef-notification-wrapper > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chef-notification-wrapper > summary:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 3px;
+}
+
+.chef-notification-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -10px;
+  width: min(340px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid #d7e7fa;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(2, 31, 57, 0.22);
+  color: #0a2e5e;
+}
+
+.chef-notification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #e6eef7;
+  background: #f8fbfe;
+}
+
+.chef-notification-heading strong {
+  font-size: 13px;
+}
+
+.chef-notification-heading span {
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #e3f2ff;
+  color: #2879bc;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chef-notification-item {
+  display: grid;
+  gap: 5px;
+  padding: 12px 15px;
+  border-bottom: 1px solid #edf3f8;
+  color: #174b79;
+}
+
+.chef-notification-item:hover {
+  background: #f5faff;
+}
+
+.chef-notification-item strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chef-notification-item small {
+  color: #7190ad;
+  font-size: 10px;
+}
+
+.chef-notification-empty {
+  margin: 0;
+  padding: 22px 15px;
+  color: #7190ad;
+  font-size: 11px;
+  text-align: center;
+}
+
+.chef-notification-view-all {
+  display: block;
+  padding: 12px;
+  color: #1687e8;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.chef-notification-view-all:hover {
+  background: #f5faff;
+}
+
 .account-button {
   gap: 10px;
   padding: 0;
@@ -581,7 +682,9 @@ button {
   font-size: 12px;
   font-weight: 800;
   text-decoration: none;
-  transition: background 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .edit-food-button {
@@ -1430,4 +1533,127 @@ tbody td {
   .chef-form-cancel {
     flex: 1 1 auto;
   }
+}
+
+/* ================================
+   CHEF MESSAGES PAGE
+================================ */
+
+.chef-messages-section {
+  margin-top: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.chef-message-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+}
+
+.chef-message-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.chef-message-header h2 {
+  font-size: 17px;
+  color: #07375a;
+  margin: 0 0 8px;
+}
+
+.chef-message-header h2 a:hover {
+  color: #1687e8;
+}
+
+.chef-message-header > div > span {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.chef-message-content {
+  color: #34495e;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.chef-message-preview {
+  margin: 0;
+  color: #526b82;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.chef-message-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  color: #1687e8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chef-message-date {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edf1f5;
+  color: #8492a6;
+  font-size: 12px;
+}
+
+.chef-message-date i {
+  margin-right: 6px;
+}
+
+.message-unread-badge,
+.message-read-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.message-unread-badge {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.message-read-badge {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.empty-messages {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.empty-messages > i {
+  font-size: 42px;
+  color: #94a3b8;
+  margin-bottom: 15px;
+}
+
+.empty-messages h2 {
+  color: #07375a;
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+
+.empty-messages p {
+  color: #64748b;
+  font-size: 14px;
 }

@@ -21,7 +21,7 @@ if (empty($_SESSION["chef_csrf_token"])) {
   <meta name="description" content="Add a food item to the Starian Hotel menu.">
   <title>Add New Food | Starian Hotel</title>
 
-  <link rel="stylesheet" href="css/chef.css?v=20261127">
+  <link rel="stylesheet" href="css/chef.css?v=20261203-notifications">
   <link rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
@@ -39,9 +39,7 @@ if (empty($_SESSION["chef_csrf_token"])) {
         <i class="fa-solid fa-bars"></i>
       </label>
       <div class="topbar-actions">
-        <button class="notification-button" type="button" aria-label="Notifications">
-          <i class="fa-solid fa-bell"></i>
-        </button>
+        <?php require __DIR__ . "/includes/notification-widget.php"; ?>
         <button class="account-button" type="button">
           <span class="account-avatar" aria-hidden="true">👨‍🍳</span>
           <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
@@ -66,7 +64,7 @@ if (empty($_SESSION["chef_csrf_token"])) {
         <a class="active" href="menu.php" aria-current="page">
           <i class="fa-solid fa-bell-concierge"></i><span>Menu</span>
         </a>
-        <a href="#settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
+        <a href="messages.php"><i class="fa-solid fa-envelope"></i><span>Messages</span></a>
       </nav>
       <p class="sidebar-motto">Good Food<br>Great Stay<span>Better Moments</span></p>
     </aside>
