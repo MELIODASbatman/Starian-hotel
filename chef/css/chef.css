@@ -1540,33 +1540,54 @@ tbody td {
 ================================ */
 
 .chef-messages-section {
-  margin-top: 25px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  width: min(100%, 1180px);
+  gap: 14px;
+  margin: 0 auto;
 }
 
 .chef-message-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid #dce7f3;
   border-radius: 12px;
-  padding: 22px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(7, 55, 90, 0.055);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.chef-messages-section:not(.is-conversation) .chef-message-card:hover {
+  border-color: #b7d6ef;
+  box-shadow: 0 10px 24px rgba(7, 55, 90, 0.09);
+  transform: translateY(-1px);
+}
+
+.chef-messages-section.is-conversation {
+  gap: 12px;
 }
 
 .chef-message-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 15px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
+}
+
+.chef-message-header > div {
+  min-width: 0;
 }
 
 .chef-message-header h2 {
-  font-size: 17px;
-  color: #07375a;
-  margin: 0 0 8px;
+  margin: 0 0 5px;
+  color: #123f69;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .chef-message-header h2 a:hover {
@@ -1574,86 +1595,458 @@ tbody td {
 }
 
 .chef-message-header > div > span {
-  font-size: 13px;
-  color: #64748b;
+  color: #728aa1;
+  font-size: 11px;
 }
 
 .chef-message-content {
-  color: #34495e;
-  font-size: 14px;
-  line-height: 1.8;
+  margin: 0;
+  color: #355d7d;
+  font-size: 13px;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
 .chef-message-preview {
-  margin: 0;
-  color: #526b82;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 0 0 14px;
+  color: #526f88;
+  font-size: 12px;
+  line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.chef-messages-section.is-conversation .chef-message-card {
+  width: min(88%, 960px);
+}
+
+.chef-messages-section.is-conversation .chef-message-card.is-admin {
+  justify-self: start;
+  border-left: 3px solid #1687e8;
+  border-top-left-radius: 4px;
+  background: #fff;
+}
+
+.chef-messages-section.is-conversation .chef-message-card.is-chef {
+  justify-self: end;
+  border-color: #ccebd9;
+  border-right: 3px solid #20a46b;
+  border-top-right-radius: 4px;
+  background: #f3fbf6;
 }
 
 .chef-message-back {
   display: inline-flex;
+  min-height: 38px;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  margin-top: 12px;
+  padding: 0 13px;
+  border: 1px solid #d6e5f3;
+  border-radius: 9px;
+  background: #fff;
   color: #1687e8;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    transform 0.18s ease;
+}
+
+.chef-message-back:hover {
+  border-color: #afd2ef;
+  background: #f7fbff;
+  transform: translateY(-1px);
+}
+
+.chef-message-back:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.25);
+  outline-offset: 2px;
+}
+
+.chef-message-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.chef-new-conversation {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid var(--yellow);
+  border-radius: 9px;
+  background: var(--yellow);
+  color: #102f52;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.chef-new-conversation:hover {
+  border-color: #efb800;
+  background: #ffda56;
+  transform: translateY(-1px);
+}
+
+.chef-new-conversation:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.25);
+  outline-offset: 2px;
 }
 
 .chef-message-date {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #edf1f5;
-  color: #8492a6;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eaf0f6;
+  color: #8299ae;
+  font-size: 10px;
 }
 
 .chef-message-date i {
-  margin-right: 6px;
+  color: #6d91b0;
 }
 
 .message-unread-badge,
 .message-read-badge {
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 11px;
+  display: inline-flex;
+  min-height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 10px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .message-unread-badge {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #e4f1ff;
+  color: #2164a5;
 }
 
 .message-read-badge {
-  background: #dcfce7;
-  color: #166534;
+  background: #e2f8eb;
+  color: #168153;
+}
+
+.message-sent-badge {
+  display: inline-flex;
+  min-height: 26px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff3d4;
+  color: #8c6500;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .empty-messages {
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
+  display: grid;
+  min-height: 260px;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border: 1px dashed #cbdfea;
   border-radius: 12px;
-  padding: 55px 20px;
+  background: rgba(255, 255, 255, 0.75);
   text-align: center;
 }
 
 .empty-messages > i {
-  font-size: 42px;
-  color: #94a3b8;
-  margin-bottom: 15px;
+  margin-bottom: 4px;
+  color: #7ea6c4;
+  font-size: 34px;
 }
 
 .empty-messages h2 {
-  color: #07375a;
-  font-size: 20px;
-  margin-bottom: 8px;
+  margin: 0;
+  color: #174b79;
+  font-size: 17px;
 }
 
 .empty-messages p {
-  color: #64748b;
-  font-size: 14px;
+  max-width: 420px;
+  margin: 0;
+  color: #718da5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chef-reply-section {
+  width: min(100%, 1180px);
+  margin: 4px auto 0;
+  padding: 22px;
+  border: 1px solid #dce7f3;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(7, 55, 90, 0.055);
+}
+
+.chef-reply-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.chef-reply-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: #eaf5ff;
+  color: #1687e8;
+  font-size: 16px;
+}
+
+.chef-reply-heading h2 {
+  margin: 0;
+  color: #123f69;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.chef-reply-heading p {
+  margin: 4px 0 0;
+  color: #728aa1;
+  font-size: 11px;
+}
+
+.chef-reply-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chef-reply-feedback.success {
+  border-color: #bfe8d2;
+  background: #effbf4;
+  color: #168153;
+}
+
+.chef-reply-feedback.error {
+  border-color: #f2caca;
+  background: #fff3f2;
+  color: #b13d3d;
+}
+
+.chef-reply-form {
+  display: grid;
+  gap: 9px;
+}
+
+.chef-reply-form label {
+  color: #315d7d;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.chef-reply-form textarea {
+  width: 100%;
+  min-height: 132px;
+  padding: 12px 13px;
+  border: 1px solid #cfe0f0;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #174b79;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.65;
+  resize: vertical;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.chef-reply-form textarea::placeholder {
+  color: #8ca6bb;
+}
+
+.chef-reply-form textarea:focus {
+  border-color: #6cb4ee;
+  outline: 0;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(22, 135, 232, 0.12);
+}
+
+.chef-reply-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 3px;
+}
+
+.chef-reply-actions small {
+  color: #8299ae;
+  font-size: 10px;
+}
+
+.chef-reply-actions .chef-form-submit {
+  min-height: 40px;
+  padding: 0 15px;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
+}
+
+.chef-reply-actions .chef-form-submit:hover {
+  transform: translateY(-1px);
+}
+
+.chef-compose-section {
+  max-width: 860px;
+}
+
+.chef-compose-form {
+  display: grid;
+  gap: 15px;
+}
+
+.chef-compose-field {
+  display: grid;
+  gap: 7px;
+}
+
+.chef-compose-field label {
+  color: #315d7d;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.chef-compose-field input,
+.chef-compose-field select,
+.chef-compose-field textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cfe0f0;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #174b79;
+  font: inherit;
+  font-size: 12px;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.chef-compose-field textarea {
+  min-height: 150px;
+  padding: 11px 12px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.chef-compose-field input::placeholder,
+.chef-compose-field textarea::placeholder {
+  color: #8ca6bb;
+}
+
+.chef-compose-field input:focus,
+.chef-compose-field select:focus,
+.chef-compose-field textarea:focus {
+  border-color: #6cb4ee;
+  outline: 0;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(22, 135, 232, 0.12);
+}
+
+@media (max-width: 760px) {
+  .chef-messages-section {
+    gap: 11px;
+  }
+
+  .chef-message-card {
+    padding: 17px;
+  }
+
+  .chef-messages-section.is-conversation .chef-message-card {
+    width: 96%;
+  }
+
+  .chef-reply-section {
+    padding: 18px;
+  }
+
+  .chef-menu-heading.is-message-detail {
+    align-items: flex-start;
+  }
+
+  .chef-message-heading-actions {
+    gap: 7px;
+  }
+}
+
+@media (max-width: 460px) {
+  .chef-message-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .chef-messages-section.is-conversation .chef-message-card {
+    width: 100%;
+  }
+
+  .chef-message-back {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  .chef-reply-section {
+    padding: 16px;
+  }
+
+  .chef-reply-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .chef-reply-actions .chef-form-submit {
+    width: 100%;
+  }
+
+  .chef-message-heading-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .chef-message-heading-actions > a,
+  .chef-menu-heading > .chef-new-conversation,
+  .chef-menu-heading > .chef-message-back {
+    width: 100%;
+  }
 }

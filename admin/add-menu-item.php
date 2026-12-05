@@ -192,6 +192,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <a href="staff.php">
           <i class="fa-solid fa-user-group"></i>Staff
         </a>
+        <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
 
         <a href="reports.php">

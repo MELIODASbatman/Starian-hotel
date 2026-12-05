@@ -151,6 +151,7 @@ $successMessage = isset($_GET["sent"]) && $_GET["sent"] === "1"
         <a href="customers.php"><i class="fa-solid fa-users"></i>Customers</a>
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
         <a class="active" href="messages.php" aria-current="page"><i class="fa-regular fa-paper-plane"></i>Staff Messages</a>
+        <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
         <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>

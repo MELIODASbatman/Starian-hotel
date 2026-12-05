@@ -70,6 +70,7 @@ while ($row = $result->fetch_assoc()) {
         <a href="bookings.php"><i class="fa-regular fa-calendar-check"></i>Bookings</a>
         <a href="customers.php"><i class="fa-solid fa-users"></i>Customers</a>
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
+        <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
         <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a class="active" href="contact-messages.php" aria-current="page">
