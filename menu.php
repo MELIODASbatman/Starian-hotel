@@ -341,7 +341,7 @@ if ($result) {
     </div>
   </footer>
   <script src="javascript/navigation.js?v=1"></script>
-  <script src="javascript/menu.js?v=7"></script>
+  <script src="javascript/menu.js?v=8"></script>
 </body>
 
 </html>

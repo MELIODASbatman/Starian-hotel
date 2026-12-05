@@ -43,62 +43,78 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     die("Invalid order information.");
   }
 
-  if ($newStatus === "confirmed") {
-    $confirmationCheck = $conn->prepare("
+  $statusCheck = $conn->prepare("
         SELECT order_status, payment_status, payment_method
         FROM food_orders
         WHERE id = ?
         LIMIT 1
     ");
 
-    if (!$confirmationCheck) {
-      error_log("Unable to prepare order confirmation check: " . $conn->error);
-      die("Unable to confirm this order right now.");
-    }
+  if (!$statusCheck) {
+    error_log("Unable to prepare order status check: " . $conn->error);
+    die("Unable to update this order right now.");
+  }
 
-    $confirmationCheck->bind_param("i", $postedOrderId);
+  $statusCheck->bind_param("i", $postedOrderId);
 
-    if (!$confirmationCheck->execute()) {
-      error_log("Unable to check order before confirmation: " . $confirmationCheck->error);
-      $confirmationCheck->close();
-      die("Unable to confirm this order right now.");
-    }
+  if (!$statusCheck->execute()) {
+    error_log("Unable to check current order status: " . $statusCheck->error);
+    $statusCheck->close();
+    die("Unable to update this order right now.");
+  }
 
-    $confirmationState = $confirmationCheck->get_result()->fetch_assoc();
-    $confirmationCheck->close();
+  $currentOrder = $statusCheck->get_result()->fetch_assoc();
+  $statusCheck->close();
 
-    if (!$confirmationState || $confirmationState["order_status"] !== "pending") {
+  if (!$currentOrder) {
+    die("Food order not found.");
+  }
+
+  $currentStatus = $currentOrder["order_status"];
+
+  if ($newStatus === "confirmed") {
+    if ($currentStatus !== "pending") {
       die("Only pending orders can be confirmed.");
     }
 
     if (
-      $confirmationState["payment_status"] !== "paid" &&
-      $confirmationState["payment_method"] !== "pay_at_hotel"
+      $currentOrder["payment_status"] !== "paid" &&
+      $currentOrder["payment_method"] !== "pay_at_hotel"
     ) {
       die("Complete the M-Pesa demo payment before confirming this order.");
     }
   }
 
-  $updateStmt = $conn->prepare("
+  $statusChanged = $currentStatus !== $newStatus;
+
+  if ($statusChanged) {
+    $updateStmt = $conn->prepare("
         UPDATE food_orders
         SET order_status = ?
         WHERE id = ?
+          AND order_status = ?
     ");
 
-  if (!$updateStmt) {
-    die("Unable to prepare order status update.");
+    if (!$updateStmt) {
+      error_log("Unable to prepare order status update: " . $conn->error);
+      die("Unable to update this order right now.");
+    }
+
+    $updateStmt->bind_param("sis", $newStatus, $postedOrderId, $currentStatus);
+
+    if (!$updateStmt->execute() || $updateStmt->affected_rows !== 1) {
+      error_log("Order status update failed: " . $updateStmt->error);
+      $updateStmt->close();
+      die("Unable to update the order status.");
+    }
+
+    $updateStmt->close();
   }
 
-  $updateStmt->bind_param("si", $newStatus, $postedOrderId);
+  // Notify all chefs when an order is confirmed
+  if ($newStatus === "confirmed") {
 
-  if ($updateStmt->execute()) {
-
-    if ($updateStmt->affected_rows >= 0) {
-
-      // Notify all chefs when an order is confirmed
-      if ($newStatus === "confirmed") {
-
-        $notificationStmt = $conn->prepare("
+    $notificationStmt = $conn->prepare("
             INSERT IGNORE INTO chef_order_notifications
                 (order_id, chef_id)
             SELECT ?, id
@@ -106,39 +122,39 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             WHERE role = 'chef'
         ");
 
-        if ($notificationStmt) {
+    if ($notificationStmt) {
 
-          $notificationStmt->bind_param("i", $postedOrderId);
+      $notificationStmt->bind_param("i", $postedOrderId);
 
-          if (!$notificationStmt->execute()) {
-            error_log(
-              "Unable to create chef order notifications: " .
-                $notificationStmt->error
-            );
-          }
-
-          $notificationStmt->close();
-        } else {
-          error_log(
-            "Unable to prepare chef order notifications: " .
-              $conn->error
-          );
-        }
+      if (!$notificationStmt->execute()) {
+        error_log(
+          "Unable to create chef order notifications: " .
+            $notificationStmt->error
+        );
       }
 
-      $updateStmt->close();
-
-      header(
-        "Location: view-food-order.php?id=" .
-          $postedOrderId .
-          "&status_updated=1"
+      $notificationStmt->close();
+    } else {
+      error_log(
+        "Unable to prepare chef order notifications: " .
+          $conn->error
       );
-      exit;
     }
   }
 
-  $updateStmt->close();
-  die("Unable to update the order status.");
+  $customerEmailSent = true;
+  if ($statusChanged) {
+    require_once __DIR__ . "/../php/send-email.php";
+    $customerEmailSent = sendFoodOrderStatusEmail($conn, $postedOrderId, $newStatus);
+  }
+
+  header(
+    "Location: view-food-order.php?id=" .
+      $postedOrderId .
+      "&status_updated=1" .
+      (!$customerEmailSent ? "&customer_email_failed=1" : "")
+  );
+  exit;
 }
 
 
@@ -350,9 +366,9 @@ $itemsResult = $itemsStmt->get_result();
           </p>
         <?php endif; ?>
 
-        <?php if (($_GET["delivery_update"] ?? "") === "success"): ?>
-          <p class="form-message success">
-            Delivery status updated successfully!
+        <?php if (($_GET["customer_email_failed"] ?? "") === "1"): ?>
+          <p class="customer-email-warning" role="alert">
+            The order status was saved, but the customer email could not be sent.
           </p>
         <?php endif; ?>
 
@@ -408,55 +424,7 @@ $itemsResult = $itemsStmt->get_result();
               </span>
             </p>
 
-            <form method="POST" action="update-delivery-status.php" class="status-update-form">
-
-              <input
-                type="hidden"
-                name="order_id"
-                value="<?php echo (int) $order["id"]; ?>">
-
-              <input
-                type="hidden"
-                name="csrf_token"
-                value="<?php echo htmlspecialchars($_SESSION["delivery_status_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
-
-              <div class="room-form-field">
-                <label for="delivery_status">Update Delivery Status</label>
-
-                <select
-                  id="delivery_status"
-                  name="delivery_status"
-                  class="status-select delivery-status-select delivery-select-<?php echo htmlspecialchars($deliveryStatus, ENT_QUOTES, "UTF-8"); ?>"
-                  required>
-
-                  <?php
-                  $deliveryOptions = [
-                    "pending" => "Pending",
-                    "preparing" => "Preparing",
-                    "ready" => "Ready",
-                    "delivered" => "Delivered"
-                  ];
-
-                  foreach ($deliveryOptions as $value => $label):
-                  ?>
-
-                    <option
-                      value="<?php echo $value; ?>"
-                      <?php echo ($deliveryStatus === $value) ? "selected" : ""; ?>>
-                      <?php echo $label; ?>
-                    </option>
-
-                  <?php endforeach; ?>
-
-                </select>
-              </div>
-
-              <button type="submit" class="button-primary">
-                <i class="fa-solid fa-truck"></i>
-                Update Delivery Status
-              </button>
-
-            </form>
+            <p>The chef records delivery completion. Each confirmation is kept in Food Orders for later review.</p>
 
           </div>
 

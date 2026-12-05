@@ -6,7 +6,7 @@ $notificationUnreadCount = 0;
 $notificationMessages = [];
 $notificationLoadFailed = false;
 
-// Count unread contact messages and menu notifications
+// Count unread contact messages and admin notifications
 $notificationCountResult = $conn->query("
     SELECT
         (
@@ -110,7 +110,9 @@ if ($notificationListResult) {
                 class="<?php
                         echo $notification["notification_type"] === "contact"
                           ? "fa-regular fa-envelope"
-                          : "fa-solid fa-utensils";
+                          : ($notification["notification_type"] === "food_delivered"
+                            ? "fa-solid fa-truck"
+                            : "fa-solid fa-utensils");
                         ?>"
                 aria-hidden="true"></i>
             </span>

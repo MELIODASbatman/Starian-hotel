@@ -36,6 +36,97 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     die("Invalid order selection.");
   }
 
+  if ($action === "delivered") {
+    if (!$conn->begin_transaction()) {
+      error_log("Unable to start chef delivery transaction: " . $conn->error);
+      die("Unable to record the delivery right now.");
+    }
+
+    $deliveryStmt = $conn->prepare("
+        UPDATE food_orders
+        SET delivery_status = 'delivered', updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND order_status = 'ready'
+          AND COALESCE(delivery_status, 'pending') <> 'delivered'
+          AND (
+            payment_status = 'paid'
+            OR payment_method = 'pay_at_hotel'
+          )
+    ");
+
+    if (!$deliveryStmt) {
+      $conn->rollback();
+      error_log("Unable to prepare chef delivery update: " . $conn->error);
+      die("Unable to record the delivery right now.");
+    }
+
+    $deliveryStmt->bind_param("i", $orderId);
+
+    if (!$deliveryStmt->execute()) {
+      $deliveryError = $deliveryStmt->error;
+      $deliveryStmt->close();
+      $conn->rollback();
+      error_log("Chef delivery update failed: " . $deliveryError);
+      die("Unable to record the delivery right now.");
+    }
+
+    if ($deliveryStmt->affected_rows !== 1) {
+      $deliveryStmt->close();
+      $conn->rollback();
+      die("Only ready, undelivered orders can be marked delivered.");
+    }
+
+    $deliveryStmt->close();
+
+    $notificationTitle = "Food order delivered";
+    $notificationMessage = "Order #" . $orderId . " was marked delivered by the chef.";
+    $notificationType = "food_delivered";
+    $notificationStmt = $conn->prepare("
+        INSERT INTO admin_notifications
+            (title, message, notification_type, related_id)
+        VALUES (?, ?, ?, ?)
+    ");
+
+    if (!$notificationStmt) {
+      $conn->rollback();
+      error_log("Unable to prepare food delivery notification: " . $conn->error);
+      die("Unable to notify the administrator about the delivery.");
+    }
+
+    $notificationStmt->bind_param(
+      "sssi",
+      $notificationTitle,
+      $notificationMessage,
+      $notificationType,
+      $orderId
+    );
+
+    if (!$notificationStmt->execute()) {
+      $notificationError = $notificationStmt->error;
+      $notificationStmt->close();
+      $conn->rollback();
+      error_log("Food delivery notification failed: " . $notificationError);
+      die("Unable to notify the administrator about the delivery.");
+    }
+
+    $notificationStmt->close();
+
+    if (!$conn->commit()) {
+      $conn->rollback();
+      error_log("Unable to commit chef delivery update: " . $conn->error);
+      die("Unable to record the delivery right now.");
+    }
+
+    require_once __DIR__ . "/../php/send-email.php";
+    $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, "delivered");
+
+    header(
+      "Location: orders.php?delivery_updated=1" .
+        ($customerEmailSent ? "" : "&customer_email_failed=1")
+    );
+    exit;
+  }
+
   // Only allow the correct kitchen transitions
   if ($action === "start") {
     $currentStatus = "confirmed";
@@ -73,7 +164,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if ($updateStmt->execute() && $updateStmt->affected_rows === 1) {
     $updateStmt->close();
 
-    header("Location: orders.php?updated=1");
+    require_once __DIR__ . "/../php/send-email.php";
+    $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, $newStatus);
+
+    header(
+      "Location: orders.php?updated=1" .
+        ($customerEmailSent ? "" : "&customer_email_failed=1")
+    );
     exit;
   }
 
@@ -106,6 +203,7 @@ $ordersResult = $conn->query("
         fo.id,
         fo.total_amount,
         fo.order_status,
+        fo.delivery_status,
         fo.created_at,
         u.fullname,
         COALESCE(SUM(foi.quantity), 0) AS total_items
@@ -124,6 +222,7 @@ $ordersResult = $conn->query("
         fo.id,
         fo.total_amount,
         fo.order_status,
+        fo.delivery_status,
         fo.created_at,
         u.fullname
     ORDER BY fo.created_at DESC, fo.id DESC
@@ -193,7 +292,7 @@ if (!$itemsStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261205-secure-logout" />
+  <link rel="stylesheet" href="css/chef.css?v=20261206-customer-status-email" />
 </head>
 
 <body>
@@ -269,6 +368,19 @@ if (!$itemsStmt) {
           Order status updated successfully!
         </div>
 
+      <?php elseif (isset($_GET["delivery_updated"]) && $_GET["delivery_updated"] === "1"): ?>
+
+        <div class="order-success-message" role="status">
+          <i class="fa-solid fa-circle-check"></i>
+          Delivery recorded and the administrator has been notified.
+        </div>
+
+      <?php endif; ?>
+
+      <?php if (isset($_GET["customer_email_failed"]) && $_GET["customer_email_failed"] === "1"): ?>
+        <div class="order-email-warning" role="alert">
+          The order status was saved, but the customer email could not be sent.
+        </div>
       <?php endif; ?>
 
       <section class="summary-grid orders-summary-grid" aria-label="Order overview">
@@ -325,7 +437,8 @@ if (!$itemsStmt) {
                 <th scope="col">Customer</th>
                 <th scope="col">Order Time</th>
                 <th scope="col">Food Items</th>
-                <th scope="col">Status</th>
+                <th scope="col">Kitchen Status</th>
+                <th scope="col">Delivery Status</th>
                 <th scope="col">Action</th>
               </tr>
             </thead>
@@ -340,6 +453,12 @@ if (!$itemsStmt) {
                   $itemsStmt->bind_param("i", $order["id"]);
                   $itemsStmt->execute();
                   $itemsResult = $itemsStmt->get_result();
+                  $deliveryStatus = $order["delivery_status"] ?? "pending";
+                  $deliveryStatusClass = in_array(
+                    $deliveryStatus,
+                    ["pending", "preparing", "ready", "delivered"],
+                    true
+                  ) ? $deliveryStatus : "pending";
                   ?>
 
                   <tr>
@@ -419,6 +538,12 @@ if (!$itemsStmt) {
                     </td>
 
                     <td>
+                      <span class="chef-delivery-status chef-delivery-<?php echo $deliveryStatusClass; ?>">
+                        <?php echo htmlspecialchars(ucfirst($deliveryStatusClass), ENT_QUOTES, "UTF-8"); ?>
+                      </span>
+                    </td>
+
+                    <td>
 
                       <?php if ($order["order_status"] === "confirmed"): ?>
 
@@ -452,12 +577,22 @@ if (!$itemsStmt) {
                           </button>
                         </form>
 
-                      <?php else: ?>
+                      <?php endif; ?>
 
+                      <?php if ($order["order_status"] === "ready" && $deliveryStatusClass !== "delivered"): ?>
+                        <form method="POST" action="orders.php">
+                          <input type="hidden" name="csrf_token"
+                            value="<?php echo htmlspecialchars($_SESSION["chef_food_order_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+                          <input type="hidden" name="order_id" value="<?php echo (int) $order["id"]; ?>">
+                          <input type="hidden" name="action" value="delivered">
+                          <button class="action-button delivery-action-button" type="submit">
+                            <i class="fa-solid fa-truck" aria-hidden="true"></i> Mark Delivered
+                          </button>
+                        </form>
+                      <?php elseif ($deliveryStatusClass === "delivered"): ?>
                         <button class="action-button done-button" type="button" disabled>
-                          Done
+                          Delivered
                         </button>
-
                       <?php endif; ?>
 
                       <a
@@ -474,7 +609,7 @@ if (!$itemsStmt) {
               <?php else: ?>
 
                 <tr>
-                  <td colspan="6">No kitchen orders available.</td>
+                  <td colspan="7">No kitchen orders available.</td>
                 </tr>
 
               <?php endif; ?>

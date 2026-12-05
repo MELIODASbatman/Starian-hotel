@@ -452,6 +452,17 @@
   color: #9a3028;
 }
 
+.customer-email-warning {
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border: 1px solid #efc6c2;
+  border-radius: 8px;
+  background: #fff6f5;
+  color: #9a3028;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .checkout-feedback[hidden] {
   display: none;
 }

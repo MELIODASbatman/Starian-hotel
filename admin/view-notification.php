@@ -67,6 +67,37 @@ if (
   $foodStmt->close();
 }
 
+$deliveryOrder = null;
+if (
+  $notification["notification_type"] === "food_delivered" &&
+  (int) $notification["related_id"] > 0
+) {
+  $deliveryOrderStmt = $conn->prepare("
+      SELECT id, delivery_status
+      FROM food_orders
+      WHERE id = ?
+      LIMIT 1
+  ");
+
+  if (!$deliveryOrderStmt) {
+    error_log("Unable to prepare delivery notification order lookup: " . $conn->error);
+    http_response_code(500);
+    exit("Unable to load the related order right now.");
+  }
+
+  $relatedOrderId = (int) $notification["related_id"];
+  $deliveryOrderStmt->bind_param("i", $relatedOrderId);
+  if (!$deliveryOrderStmt->execute()) {
+    error_log("Unable to load delivery notification order: " . $deliveryOrderStmt->error);
+    $deliveryOrderStmt->close();
+    http_response_code(500);
+    exit("Unable to load the related order right now.");
+  }
+
+  $deliveryOrder = $deliveryOrderStmt->get_result()->fetch_assoc();
+  $deliveryOrderStmt->close();
+}
+
 $markReadStmt = $conn->prepare("
     UPDATE admin_notifications
     SET is_read = 1
@@ -90,6 +121,7 @@ $markReadStmt->close();
 
 $adminName = $_SESSION["fullname"] ?? "Administrator";
 $isMenuNotification = in_array($notification["notification_type"], ["menu_added", "menu_updated"], true);
+$isDeliveryNotification = $notification["notification_type"] === "food_delivered";
 ?>
 
 <!doctype html>
@@ -157,7 +189,7 @@ $isMenuNotification = in_array($notification["notification_type"], ["menu_added"
         <section class="panel notification-detail-panel">
           <div class="notification-detail-heading">
             <span class="notification-detail-icon">
-              <i class="<?php echo $isMenuNotification ? "fa-solid fa-utensils" : "fa-regular fa-bell"; ?>" aria-hidden="true"></i>
+              <i class="<?php echo $isMenuNotification ? "fa-solid fa-utensils" : ($isDeliveryNotification ? "fa-solid fa-truck" : "fa-regular fa-bell"); ?>" aria-hidden="true"></i>
             </span>
             <div>
               <h2><?php echo htmlspecialchars($notification["title"], ENT_QUOTES, "UTF-8"); ?></h2>
@@ -191,6 +223,16 @@ $isMenuNotification = in_array($notification["notification_type"], ["menu_added"
               </div>
             <?php else: ?>
               <p class="notification-food-missing">The related menu item is no longer available.</p>
+            <?php endif; ?>
+          <?php endif; ?>
+
+          <?php if ($isDeliveryNotification): ?>
+            <?php if ($deliveryOrder): ?>
+              <a class="button-secondary" href="view-food-order.php?id=<?php echo (int) $deliveryOrder["id"]; ?>">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i> Review Delivered Order
+              </a>
+            <?php else: ?>
+              <p class="notification-food-missing">The order is no longer available; this delivery confirmation remains recorded.</p>
             <?php endif; ?>
           <?php endif; ?>
         </section>

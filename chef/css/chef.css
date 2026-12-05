@@ -2142,7 +2142,7 @@ tbody td {
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table {
-  min-width: 930px;
+  min-width: 1060px;
   table-layout: fixed;
   text-align: left;
   white-space: normal;
@@ -2169,33 +2169,39 @@ tbody td {
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(1) {
-  width: 10%;
+  width: 9%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(2) {
-  width: 18%;
+  width: 16%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(3) {
-  width: 19%;
+  width: 16%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(4) {
-  width: 25%;
+  width: 23%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(5) {
-  width: 13%;
+  width: 10%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(6) {
-  width: 15%;
+  width: 12%;
+}
+
+.orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(7) {
+  width: 14%;
 }
 
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(5),
 .orders-page .kitchen-orders-panel .kitchen-orders-table td:nth-child(5),
 .orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(6),
-.orders-page .kitchen-orders-panel .kitchen-orders-table td:nth-child(6) {
+.orders-page .kitchen-orders-panel .kitchen-orders-table td:nth-child(6),
+.orders-page .kitchen-orders-panel .kitchen-orders-table th:nth-child(7),
+.orders-page .kitchen-orders-panel .kitchen-orders-table td:nth-child(7) {
   text-align: center;
 }
 
@@ -2313,6 +2319,42 @@ tbody td {
   opacity: 0.82;
 }
 
+.orders-page .kitchen-orders-panel .chef-delivery-status {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.orders-page .kitchen-orders-panel .chef-delivery-pending {
+  background: #fff4d6;
+  color: #9a6700;
+}
+
+.orders-page .kitchen-orders-panel .chef-delivery-preparing {
+  background: #e8f1ff;
+  color: #1d4ed8;
+}
+
+.orders-page .kitchen-orders-panel .chef-delivery-ready {
+  background: #f1eaff;
+  color: #7e22ce;
+}
+
+.orders-page .kitchen-orders-panel .chef-delivery-delivered {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.orders-page .kitchen-orders-panel .delivery-action-button {
+  white-space: nowrap;
+}
+
 .orders-page .kitchen-orders-panel .kitchen-orders-table tbody tr:last-child td[colspan] {
   padding: 32px 16px;
   color: var(--muted);
@@ -2346,7 +2388,7 @@ tbody td {
   }
 
   .orders-page .kitchen-orders-panel .kitchen-orders-table {
-    min-width: 930px;
+    min-width: 1060px;
   }
 
   .orders-page .kitchen-orders-panel .kitchen-orders-table th,
@@ -2396,6 +2438,17 @@ tbody td {
 
 .order-success-message i {
   font-size: 18px;
+}
+
+.order-email-warning {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border: 1px solid #f0d48a;
+  border-radius: 10px;
+  background: #fff7df;
+  color: #805d08;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 @keyframes order-success-dismiss {

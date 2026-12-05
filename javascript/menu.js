@@ -384,9 +384,11 @@
         paymentMethod === "pay_at_hotel"
           ? "food_confirmation.php?order_id="
           : "foodcheckout.php?order_id=";
-      window.location.assign(
-        nextPage + encodeURIComponent(result.order_id),
-      );
+      var confirmationUrl = nextPage + encodeURIComponent(result.order_id);
+      if (result.status_email_sent === false) {
+        confirmationUrl += "&status_email_failed=1";
+      }
+      window.location.assign(confirmationUrl);
       return;
     } catch (error) {
       console.error("Order submission failed:", error);

@@ -156,7 +156,7 @@ function escapeHTML($value)
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" />
   <link rel="stylesheet" href="css/signup.css?v=9" />
   <link rel="stylesheet" href="css/style.css?v=4" />
-  <link rel="stylesheet" href="css/checkout.css?v=2" />
+  <link rel="stylesheet" href="css/checkout.css?v=3" />
   <link rel="stylesheet" href="css/foodcheckout.css?v=1" />
 </head>
 
@@ -200,6 +200,12 @@ function escapeHTML($value)
       </div>
       <p>Review your order and choose a payment method.</p>
     </section>
+
+    <?php if (($_GET["status_email_failed"] ?? "") === "1"): ?>
+      <p class="customer-email-warning" role="alert">
+        Your order was saved, but we could not send the status email. Please check your email address or contact the hotel.
+      </p>
+    <?php endif; ?>
 
     <div class="checkout-grid">
       <section

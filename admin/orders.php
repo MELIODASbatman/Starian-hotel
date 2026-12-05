@@ -4,11 +4,6 @@ require_once __DIR__ . "/../php/db.php";
 
 $adminName = $_SESSION["fullname"] ?? "Administrator";
 
-// Generate a CSRF token for delivery status updates
-if (empty($_SESSION["delivery_status_csrf_token"])) {
-  $_SESSION["delivery_status_csrf_token"] = bin2hex(random_bytes(32));
-}
-
 // Search and filter values
 $search = trim($_GET["search"] ?? "");
 $orderStatus = $_GET["order_status"] ?? "";
@@ -123,6 +118,18 @@ if (!empty($params)) {
 $stmt->execute();
 $ordersResult = $stmt->get_result();
 $stmt->close();
+
+$deliveryRecordsResult = $conn->query("
+    SELECT id, title, message, related_id, created_at
+    FROM admin_notifications
+    WHERE notification_type = 'food_delivered'
+    ORDER BY created_at DESC, id DESC
+");
+
+if (!$deliveryRecordsResult) {
+  error_log("Unable to load chef delivery records: " . $conn->error);
+  die("Unable to load delivery records right now.");
+}
 ?>
 
 
@@ -248,29 +255,9 @@ $stmt->close();
         <div class="page-heading">
           <div>
             <h1>Food Orders</h1>
-            <p>View and manage customer food orders.</p>
+            <p>Review customer food orders and chef delivery confirmations.</p>
           </div>
         </div>
-        <?php if (isset($_GET["delivery_update"])): ?>
-
-          <?php if ($_GET["delivery_update"] === "success"): ?>
-            <div class="alert alert-success">
-              Delivery status updated successfully.
-            </div>
-
-          <?php elseif ($_GET["delivery_update"] === "invalid"): ?>
-            <div class="alert alert-error">
-              Invalid request. Please try again.
-            </div>
-
-          <?php else: ?>
-            <div class="alert alert-error">
-              Unable to update delivery status. Please try again.
-            </div>
-          <?php endif; ?>
-
-        <?php endif; ?>
-
         <section class="panel">
 
           <div class="panel-heading">
@@ -422,52 +409,10 @@ $stmt->close();
                       </td>
 
                       <td>
-                        <form method="POST" action="update-delivery-status.php" class="delivery-status-form">
-
-                          <input
-                            type="hidden"
-                            name="order_id"
-                            value="<?php echo (int) $order["id"]; ?>">
-
-                          <input
-                            type="hidden"
-                            name="csrf_token"
-                            value="<?php echo htmlspecialchars($_SESSION["delivery_status_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
-
-                          <select
-                            name="delivery_status"
-                            aria-label="Delivery status"
-                            class="delivery-status-select delivery-select-<?php echo htmlspecialchars($currentDeliveryStatus, ENT_QUOTES, "UTF-8"); ?>">
-                            <?php
-                            $currentDeliveryStatus = $order["delivery_status"] ?? "pending";
-
-                            $deliveryOptions = [
-                              "pending" => "Pending",
-                              "preparing" => "Preparing",
-                              "ready" => "Ready",
-                              "delivered" => "Delivered"
-                            ];
-
-                            foreach ($deliveryOptions as $value => $label):
-                            ?>
-                              <option
-                                value="<?php echo $value; ?>"
-                                <?php echo ($currentDeliveryStatus === $value) ? "selected" : ""; ?>>
-                                <?php echo $label; ?>
-                              </option>
-                            <?php endforeach; ?>
-                          </select>
-
-                          <span class="delivery-status-badge delivery-<?php echo htmlspecialchars($currentDeliveryStatus, ENT_QUOTES, "UTF-8"); ?>">
-                            <?php echo htmlspecialchars(ucfirst($currentDeliveryStatus), ENT_QUOTES, "UTF-8"); ?>
-                          </span>
-
-                          <button type="submit" class="delivery-update-button">
-                            <i class="fa-solid fa-arrows-rotate"></i>
-                            Update
-                          </button>
-
-                        </form>
+                        <?php $currentDeliveryStatus = $order["delivery_status"] ?? "pending"; ?>
+                        <span class="delivery-status-badge delivery-<?php echo htmlspecialchars($currentDeliveryStatus, ENT_QUOTES, "UTF-8"); ?>">
+                          <?php echo htmlspecialchars(ucfirst($currentDeliveryStatus), ENT_QUOTES, "UTF-8"); ?>
+                        </span>
                       </td>
 
                       <td>
@@ -508,6 +453,50 @@ $stmt->close();
 
           </div>
 
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Chef Delivery Confirmations</h2>
+            <span>Recorded delivery history</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Confirmation</th>
+                  <th>Recorded</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php if ($deliveryRecordsResult->num_rows > 0): ?>
+                  <?php while ($deliveryRecord = $deliveryRecordsResult->fetch_assoc()): ?>
+                    <tr>
+                      <td>#<?php echo (int) $deliveryRecord["related_id"]; ?></td>
+                      <td><?php echo htmlspecialchars($deliveryRecord["message"], ENT_QUOTES, "UTF-8"); ?></td>
+                      <td><?php echo htmlspecialchars(date("d M Y, h:i A", strtotime($deliveryRecord["created_at"])), ENT_QUOTES, "UTF-8"); ?></td>
+                      <td>
+                        <?php if ((int) $deliveryRecord["related_id"] > 0): ?>
+                          <a class="button-secondary" href="view-food-order.php?id=<?php echo (int) $deliveryRecord["related_id"]; ?>">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i> Review Order
+                          </a>
+                        <?php else: ?>
+                          Order unavailable
+                        <?php endif; ?>
+                      </td>
+                    </tr>
+                  <?php endwhile; ?>
+                <?php else: ?>
+                  <tr>
+                    <td colspan="4">No chef delivery confirmations have been recorded yet.</td>
+                  </tr>
+                <?php endif; ?>
+              </tbody>
+            </table>
+          </div>
         </section>
 
       </main>

@@ -321,9 +321,15 @@ try {
   // 8. Commit the transaction
   $conn->commit();
 
+  require_once __DIR__ . "/send-email.php";
+  $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, "pending");
+
   echo json_encode([
     "success" => true,
-    "message" => "Your food order has been placed successfully!",
+    "message" => $customerEmailSent
+      ? "Your food order has been placed successfully!"
+      : "Your order was placed, but we could not send the status email. Please check your email address or contact the hotel.",
+    "status_email_sent" => $customerEmailSent,
     "order_id" => $orderId,
     "total_amount" => $totalAmount
   ]);

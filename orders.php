@@ -19,6 +19,7 @@ $orderStatement = $conn->prepare(
         food_orders.created_at,
         food_orders.total_amount,
         food_orders.order_status,
+        food_orders.delivery_status,
         food_order_items.id AS item_id,
         food_order_items.quantity,
         food_menu.food_name,
@@ -54,11 +55,16 @@ while ($row = $result->fetch_assoc()) {
   $orderId = (int) $row["order_id"];
 
   if (!isset($orders[$orderId])) {
+    $currentStatus = strtolower((string) $row["order_status"]);
+    if (($row["delivery_status"] ?? "") === "delivered") {
+      $currentStatus = "delivered";
+    }
+
     $orders[$orderId] = [
       "id" => $orderId,
       "created_at" => $row["created_at"],
       "total_amount" => $row["total_amount"],
-      "status" => strtolower((string) $row["order_status"]),
+      "status" => $currentStatus,
       "items" => []
     ];
   }
