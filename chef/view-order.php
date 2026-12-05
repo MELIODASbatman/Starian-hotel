@@ -14,6 +14,44 @@ if (!$orderId || $orderId < 1) {
   die("Invalid order selection.");
 }
 
+// Mark the kitchen notification as read when the chef opens the order
+$notificationId = filter_var(
+  $_GET["notification"] ?? "",
+  FILTER_VALIDATE_INT
+);
+
+if ($notificationId && $notificationId > 0) {
+
+  $chefId = (int) $_SESSION["user_id"];
+
+  $markNotificationStmt = $conn->prepare("
+      UPDATE chef_order_notifications
+      SET is_read = 1
+      WHERE id = ?
+      AND order_id = ?
+      AND chef_id = ?
+  ");
+
+  if ($markNotificationStmt) {
+
+    $markNotificationStmt->bind_param(
+      "iii",
+      $notificationId,
+      $orderId,
+      $chefId
+    );
+
+    if (!$markNotificationStmt->execute()) {
+      error_log(
+        "Unable to mark chef order notification as read: " .
+          $markNotificationStmt->error
+      );
+    }
+
+    $markNotificationStmt->close();
+  }
+}
+
 // Fetch the order and customer details
 $orderStmt = $conn->prepare("
     SELECT

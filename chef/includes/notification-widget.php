@@ -2,6 +2,7 @@
 $chefNotificationCount = 0;
 $chefNotifications = [];
 $chefNotificationError = false;
+$chefOrderNotificationCount = 0;
 $chefId = (int) $_SESSION["user_id"];
 
 $chefNotificationCountStmt = $conn->prepare("
@@ -21,6 +22,91 @@ if ($chefNotificationCountStmt) {
   $chefNotificationCountStmt->close();
 } else {
   error_log("Unable to prepare chef message notification count: " . $conn->error);
+  $chefNotificationError = true;
+}
+
+// Count unread kitchen order notifications
+$chefOrderCountStmt = $conn->prepare("
+    SELECT COUNT(*) AS unread_count
+    FROM chef_order_notifications
+    WHERE chef_id = ? AND is_read = 0
+");
+
+if ($chefOrderCountStmt) {
+
+  $chefOrderCountStmt->bind_param("i", $chefId);
+
+  if ($chefOrderCountStmt->execute()) {
+
+    $chefOrderNotificationCount = (int)
+    $chefOrderCountStmt->get_result()->fetch_assoc()["unread_count"];
+  } else {
+
+    error_log(
+      "Unable to count chef order notifications: " .
+        $chefOrderCountStmt->error
+    );
+
+    $chefNotificationError = true;
+  }
+
+  $chefOrderCountStmt->close();
+} else {
+
+  error_log(
+    "Unable to prepare chef order notification count: " .
+      $conn->error
+  );
+
+  $chefNotificationError = true;
+}
+
+// Combine unread staff messages and kitchen notifications
+$chefNotificationCount += $chefOrderNotificationCount;
+
+// Get unread kitchen order notifications
+$chefOrderNotifications = [];
+
+$chefOrderListStmt = $conn->prepare("
+    SELECT
+        con.id,
+        con.order_id,
+        con.created_at
+    FROM chef_order_notifications con
+    WHERE con.chef_id = ? AND con.is_read = 0
+    ORDER BY con.created_at DESC, con.id DESC
+    LIMIT 5
+");
+
+if ($chefOrderListStmt) {
+
+  $chefOrderListStmt->bind_param("i", $chefId);
+
+  if ($chefOrderListStmt->execute()) {
+
+    $chefOrderResult = $chefOrderListStmt->get_result();
+
+    while ($notification = $chefOrderResult->fetch_assoc()) {
+      $chefOrderNotifications[] = $notification;
+    }
+  } else {
+
+    error_log(
+      "Unable to load chef order notifications: " .
+        $chefOrderListStmt->error
+    );
+
+    $chefNotificationError = true;
+  }
+
+  $chefOrderListStmt->close();
+} else {
+
+  error_log(
+    "Unable to prepare chef order notification list: " .
+      $conn->error
+  );
+
   $chefNotificationError = true;
 }
 
@@ -65,6 +151,37 @@ if ($chefNotificationListStmt) {
       <span><?php echo $chefNotificationCount; ?> unread</span>
     </div>
     <div class="chef-notification-list">
+      <?php if ($chefOrderNotifications): ?>
+
+        <div class="chef-notification-section">
+          <strong>Kitchen Orders</strong>
+
+          <?php foreach ($chefOrderNotifications as $notification): ?>
+
+            <a
+              class="chef-notification-item"
+              href="view-order.php?id=<?php echo (int) $notification["order_id"]; ?>&notification=<?php echo (int) $notification["id"]; ?>">
+
+              <strong>
+                New Food Order #<?php echo (int) $notification["order_id"]; ?>
+              </strong>
+
+              <small>
+                Confirmed by administrator |
+                <?php echo htmlspecialchars(
+                  date("d M Y, h:i A", strtotime($notification["created_at"])),
+                  ENT_QUOTES,
+                  "UTF-8"
+                ); ?>
+              </small>
+
+            </a>
+
+          <?php endforeach; ?>
+
+        </div>
+
+      <?php endif; ?>
       <?php if ($chefNotificationError): ?>
         <p class="chef-notification-empty" role="alert">Notifications could not be loaded.</p>
       <?php elseif ($chefNotifications): ?>

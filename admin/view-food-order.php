@@ -94,6 +94,38 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if ($updateStmt->execute()) {
 
     if ($updateStmt->affected_rows >= 0) {
+
+      // Notify all chefs when an order is confirmed
+      if ($newStatus === "confirmed") {
+
+        $notificationStmt = $conn->prepare("
+            INSERT IGNORE INTO chef_order_notifications
+                (order_id, chef_id)
+            SELECT ?, id
+            FROM users
+            WHERE role = 'chef'
+        ");
+
+        if ($notificationStmt) {
+
+          $notificationStmt->bind_param("i", $postedOrderId);
+
+          if (!$notificationStmt->execute()) {
+            error_log(
+              "Unable to create chef order notifications: " .
+                $notificationStmt->error
+            );
+          }
+
+          $notificationStmt->close();
+        } else {
+          error_log(
+            "Unable to prepare chef order notifications: " .
+              $conn->error
+          );
+        }
+      }
+
       $updateStmt->close();
 
       header(
