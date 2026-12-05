@@ -193,7 +193,7 @@ if (!$itemsStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261205-view-details-button" />
+  <link rel="stylesheet" href="css/chef.css?v=20261205-secure-logout" />
 </head>
 
 <body>
@@ -217,9 +217,13 @@ if (!$itemsStmt) {
           </span>
           <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
-        <a class="logout-button" href="../logout.php">
-          <i class="fa-solid fa-right-from-bracket"></i> Logout
-        </a>
+        <form class="chef-logout-form" method="post" action="../logout.php">
+          <input type="hidden" name="csrf_token"
+            value="<?php echo htmlspecialchars($_SESSION["profile_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+          <button class="logout-button" type="submit">
+            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Logout
+          </button>
+        </form>
       </div>
     </header>
 

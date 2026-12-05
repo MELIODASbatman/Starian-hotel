@@ -47,5 +47,9 @@ if (
   exit;
 }
 
+if (empty($_SESSION["profile_csrf_token"])) {
+  $_SESSION["profile_csrf_token"] = bin2hex(random_bytes(32));
+}
+
 // Get the chef's name
 $chefName = $_SESSION["fullname"] ?? "Chef";

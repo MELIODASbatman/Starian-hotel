@@ -268,10 +268,18 @@ button {
   align-items: center;
   gap: 8px;
   padding: 0 16px;
+  border: 0;
   border-radius: 9px;
   background: var(--yellow);
   color: #112e4f;
+  cursor: pointer;
   font-weight: 800;
+}
+
+.chef-logout-form {
+  display: flex;
+  align-items: center;
+  margin: 0;
 }
 
 .sidebar {
