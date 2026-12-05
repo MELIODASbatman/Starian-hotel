@@ -327,7 +327,10 @@ button {
 }
 
 .side-nav {
-  display: grid;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
   gap: 2px;
   padding: 0 10px;
 }
@@ -2048,5 +2051,425 @@ tbody td {
   .chef-menu-heading > .chef-new-conversation,
   .chef-menu-heading > .chef-message-back {
     width: 100%;
+  }
+}
+
+.orders-page {
+  padding-top: 24px;
+}
+
+.orders-page .orders-heading {
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 22px;
+}
+
+.orders-page .orders-heading-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  border-radius: 15px;
+  background: #e2efff;
+  font-size: 28px;
+}
+
+.orders-page .orders-heading h1 {
+  letter-spacing: -0.8px;
+}
+
+.orders-page .orders-heading p {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.orders-page .orders-summary-grid {
+  gap: 14px;
+  margin: 0 0 22px;
+}
+
+.orders-page .orders-summary-grid .summary-card {
+  min-height: 92px;
+  gap: 15px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(7, 55, 90, 0.06);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.orders-page .orders-summary-grid .summary-card:hover {
+  border-color: #b7d2ef;
+  box-shadow: 0 8px 20px rgba(7, 55, 90, 0.09);
+  transform: translateY(-2px);
+}
+
+.orders-page .orders-summary-grid .summary-icon {
+  width: 58px;
+  height: 58px;
+  flex-basis: 58px;
+  font-size: 24px;
+}
+
+.orders-page .orders-summary-grid .summary-card h2 {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.orders-page .orders-summary-grid .summary-card strong {
+  font-size: 29px;
+}
+
+.orders-page .kitchen-orders-panel {
+  border-radius: 15px;
+  box-shadow: 0 6px 22px rgba(7, 55, 90, 0.07);
+}
+
+.orders-page .kitchen-orders-table {
+  min-width: 930px;
+  table-layout: fixed;
+  text-align: left;
+  white-space: normal;
+}
+
+.orders-page .kitchen-orders-table th,
+.orders-page .kitchen-orders-table td {
+  height: auto;
+  padding: 14px 16px;
+  border-right: 0;
+  vertical-align: middle;
+}
+
+.orders-page .kitchen-orders-table thead th {
+  height: 48px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(1) {
+  width: 10%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(2) {
+  width: 18%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(3) {
+  width: 19%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(4) {
+  width: 25%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(5) {
+  width: 13%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(6) {
+  width: 15%;
+}
+
+.orders-page .kitchen-orders-table th:nth-child(5),
+.orders-page .kitchen-orders-table td:nth-child(5),
+.orders-page .kitchen-orders-table th:nth-child(6),
+.orders-page .kitchen-orders-table td:nth-child(6) {
+  text-align: center;
+}
+
+.orders-page .kitchen-orders-table td:nth-child(3) {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.orders-page .total-order-items {
+  display: inline-flex;
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef4fc;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.orders-page .kitchen-orders-table tbody tr {
+  transition: background-color 0.16s ease;
+}
+
+.orders-page .kitchen-orders-table tbody tr:hover {
+  background: #f7faff;
+}
+
+.orders-page .kitchen-orders-table tbody th {
+  color: #123763;
+  font-weight: 800;
+}
+
+.orders-page .kitchen-orders-table .status {
+  min-width: 0;
+  min-height: 29px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.orders-page .kitchen-food-items {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.orders-page .kitchen-food-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.orders-page .food-order-item-image {
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 1px solid #e1eaf4;
+  border-radius: 10px;
+  background: #f0f6ff;
+  object-fit: cover;
+}
+
+.orders-page .kitchen-food-item > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.orders-page .kitchen-food-item strong {
+  color: #173d62;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.orders-page .kitchen-food-item small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.orders-page .kitchen-orders-table form {
+  margin: 0;
+}
+
+.orders-page .kitchen-orders-table .action-button {
+  min-width: 92px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  box-shadow: 0 3px 8px rgba(7, 55, 90, 0.1);
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+
+.orders-page .kitchen-orders-table .action-button:hover:not(:disabled) {
+  background: #ffda56;
+  box-shadow: 0 5px 12px rgba(7, 55, 90, 0.14);
+  transform: translateY(-1px);
+}
+
+.orders-page .kitchen-orders-table .action-button:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.3);
+  outline-offset: 2px;
+}
+
+.orders-page .kitchen-orders-table .done-button:disabled {
+  cursor: default;
+  opacity: 0.82;
+}
+
+.orders-page .kitchen-orders-table tbody tr:last-child td[colspan] {
+  padding: 32px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .orders-page {
+    padding-top: 18px;
+  }
+
+  .orders-page .orders-heading {
+    margin-bottom: 18px;
+  }
+
+  .orders-page .orders-summary-grid {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .orders-page .orders-summary-grid .summary-card {
+    min-height: 80px;
+    padding: 10px;
+  }
+
+  .orders-page .orders-summary-grid .summary-icon {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    font-size: 20px;
+  }
+
+  .orders-page .kitchen-orders-table {
+    min-width: 930px;
+  }
+
+  .orders-page .kitchen-orders-table th,
+  .orders-page .kitchen-orders-table td {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .orders-page .orders-heading-icon {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+    border-radius: 12px;
+    font-size: 23px;
+  }
+
+  .orders-page .orders-heading h1 {
+    font-size: 25px;
+  }
+
+  .orders-page .orders-summary-grid .summary-card h2 {
+    font-size: 10px;
+  }
+
+  .orders-page .orders-summary-grid .summary-card strong {
+    font-size: 24px;
+  }
+}
+
+/* Kitchen order success message */
+.order-success-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: #e8f8ef;
+  color: #16834a;
+  border: 1px solid #b8e8ca;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  animation: order-success-dismiss 5s ease forwards;
+}
+
+.order-success-message i {
+  font-size: 18px;
+}
+
+@keyframes order-success-dismiss {
+  0%,
+  90% {
+    max-height: 100px;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border-width: 1px;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  100% {
+    max-height: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.order-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+}
+
+.order-filter-buttons a {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 15px;
+  border: 1px solid #d7e7fa;
+  border-radius: 999px;
+  background: #fff;
+  color: #355a7b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.order-filter-buttons a:hover {
+  border-color: #9dbfe0;
+  background: #f5f9ff;
+  color: var(--navy);
+  transform: translateY(-1px);
+}
+
+.order-filter-buttons a.active {
+  border-color: var(--navy);
+  background: var(--navy);
+  box-shadow: 0 4px 10px rgba(7, 55, 90, 0.16);
+  color: #fff;
+}
+
+.order-filter-buttons a:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.28);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .order-filter-buttons {
+    gap: 7px;
+    margin-bottom: 13px;
+  }
+
+  .order-filter-buttons a {
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 11px;
   }
 }

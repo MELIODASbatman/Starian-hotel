@@ -68,8 +68,8 @@ foreach ($categories as $index => $category) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     name="description"
-    content="Sunrise Hotel chef food menu management." />
-  <title>Food Menu | Sunrise Hotel</title>
+    content="Starian Hotel chef food menu management." />
+  <title>Food Menu | Starian Hotel</title>
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
@@ -81,9 +81,9 @@ foreach ($categories as $index => $category) {
     <input class="menu-checkbox" type="checkbox" id="chef-menu" />
 
     <header class="topbar">
-      <a class="brand" href="index.php" aria-label="Sunrise Hotel home">
+      <a class="brand" href="index.php" aria-label="Starian Hotel home">
         <img src="../img/starianlogo.png" alt="" />
-        <span>Sunrise <strong>Hotel</strong></span>
+        <span>Starian <strong>Hotel</strong></span>
       </a>
       <label class="menu-toggle" for="chef-menu" aria-label="Toggle navigation">
         <i class="fa-solid fa-bars"></i>
