@@ -193,7 +193,7 @@ if (!$itemsStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261205-order-message-timer" />
+  <link rel="stylesheet" href="css/chef.css?v=20261205-view-details-button" />
 </head>
 
 <body>
@@ -455,6 +455,12 @@ if (!$itemsStmt) {
                         </button>
 
                       <?php endif; ?>
+
+                      <a
+                        href="view-order.php?id=<?php echo (int) $order['id']; ?>"
+                        class="action-button view-order-button">
+                        <i class="fa-solid fa-eye"></i> View Details
+                      </a>
 
                     </td>
                   </tr>
