@@ -3,6 +3,11 @@
 // Protect the chef's stock page and connect to the database
 require_once __DIR__ . "/includes/auth.php";
 
+// Generate a CSRF token for stock actions
+if (empty($_SESSION["chef_stock_csrf_token"])) {
+  $_SESSION["chef_stock_csrf_token"] = bin2hex(random_bytes(32));
+}
+
 // Fetch all kitchen stock records
 $stockItems = [];
 
@@ -14,9 +19,10 @@ $stockStmt = $conn->prepare("
         quantity,
         unit,
         minimum_quantity,
-        image
+        image,
+        is_active
     FROM kitchen_stock
-    ORDER BY category ASC, ingredient_name ASC
+    ORDER BY is_active DESC, category ASC, ingredient_name ASC
 ");
 
 if ($stockStmt) {
@@ -51,7 +57,7 @@ if ($stockStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261211-stock-success" />
+  <link rel="stylesheet" href="css/chef.css?v=20261211-stock-restore" />
 </head>
 
 <body>
@@ -116,16 +122,50 @@ if ($stockStmt) {
 
       <?php if (isset($_GET["added"]) && $_GET["added"] === "1"): ?>
 
-        <div class="stock-success-message" role="status" aria-live="polite">
-          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <div class="stock-success-message">
+          <i class="fa-solid fa-circle-check"></i>
           <span>New ingredient added successfully!</span>
         </div>
 
       <?php elseif (isset($_GET["updated"]) && $_GET["updated"] === "1"): ?>
 
-        <div class="stock-success-message" role="status" aria-live="polite">
-          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <div class="stock-success-message">
+          <i class="fa-solid fa-circle-check"></i>
           <span>Ingredient updated successfully!</span>
+        </div>
+
+      <?php elseif (isset($_GET["deleted"]) && $_GET["deleted"] === "1"): ?>
+
+        <div class="stock-success-message">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>Ingredient archived. It remains in the list and can be restored.</span>
+        </div>
+
+      <?php elseif (isset($_GET["restored"]) && $_GET["restored"] === "1"): ?>
+
+        <div class="stock-success-message">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>Ingredient restored to active stock successfully!</span>
+        </div>
+
+      <?php elseif (isset($_GET["error"])): ?>
+
+        <div class="stock-error-message">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+
+          <?php if ($_GET["error"] === "security"): ?>
+            Your security token is invalid. Please try again.
+
+          <?php elseif ($_GET["error"] === "invalid"): ?>
+            Invalid ingredient selected.
+
+          <?php elseif ($_GET["error"] === "restore"): ?>
+            Unable to restore the ingredient. Please try again.
+
+          <?php else: ?>
+            Unable to remove the ingredient. Please try again.
+          <?php endif; ?>
+
         </div>
 
       <?php endif; ?>
@@ -134,8 +174,8 @@ if ($stockStmt) {
 
         <div class="stock-toolbar">
           <div>
-            <h2>Available Ingredients</h2>
-            <p>Manage your kitchen ingredients and quantities.</p>
+            <h2>Kitchen Ingredients</h2>
+            <p>Manage active and archived ingredients.</p>
           </div>
 
           <a href="add-stock.php" class="stock-add-button">
@@ -163,6 +203,7 @@ if ($stockStmt) {
                   <?php
                   $quantity = (float) $item["quantity"];
                   $minimumQuantity = (float) $item["minimum_quantity"];
+                  $isActive = (int) $item["is_active"] === 1;
 
                   $stockStatus = $quantity <= $minimumQuantity ? "low" : "ok";
 
@@ -202,7 +243,11 @@ if ($stockStmt) {
 
                     <td>
 
-                      <?php if ($stockStatus === "low"): ?>
+                      <?php if (!$isActive): ?>
+
+                        <span class="status status-archived">Archived</span>
+
+                      <?php elseif ($stockStatus === "low"): ?>
 
                         <span class="status status-low">Low Stock</span>
 
@@ -214,15 +259,60 @@ if ($stockStmt) {
 
                     </td>
 
-                    <td>
-                      <a
-                        href="update-stock.php?id=<?php echo (int) $item['id']; ?>"
-                        class="stock-update-button">
+                    <td class="stock-action-buttons">
 
-                        <i class="fa-solid fa-pen-to-square"></i>
-                        Update
+                      <?php if ($isActive): ?>
 
-                      </a>
+                        <a
+                          href="update-stock.php?id=<?php echo (int) $item['id']; ?>"
+                          class="stock-update-button">
+
+                          <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                          Update
+
+                        </a>
+
+                        <form
+                          method="POST"
+                          action="delete-stock.php"
+                          onsubmit="return confirm('Archive this ingredient? You can restore it later.');">
+
+                          <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?php echo htmlspecialchars($_SESSION['chef_stock_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input
+                            type="hidden"
+                            name="stock_id"
+                            value="<?php echo (int) $item['id']; ?>">
+
+                          <button type="submit" class="stock-delete-button">
+                            <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                            Archive
+                          </button>
+
+                        </form>
+
+                      <?php else: ?>
+
+                        <form method="POST" action="restore-stock.php">
+                          <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?php echo htmlspecialchars($_SESSION['chef_stock_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                          <input
+                            type="hidden"
+                            name="stock_id"
+                            value="<?php echo (int) $item['id']; ?>">
+                          <button type="submit" class="stock-restore-button">
+                            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                            Restore
+                          </button>
+                        </form>
+
+                      <?php endif; ?>
+
                     </td>
 
                   </tr>

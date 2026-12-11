@@ -673,6 +673,69 @@ button {
   background: #c3dbff;
 }
 
+.stock-action-buttons {
+  white-space: nowrap;
+}
+
+.stock-action-buttons form {
+  display: inline;
+  margin: 0;
+}
+
+.stock-delete-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 13px;
+  border: 1px solid #f2b8b5;
+  border-radius: 10px;
+  background: #fff0f0;
+  color: #b42318;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.stock-delete-button:hover {
+  border-color: #e99a96;
+  background: #ffdede;
+}
+
+.stock-delete-button:focus-visible {
+  outline: 3px solid rgba(196, 55, 45, 0.28);
+  outline-offset: 2px;
+}
+
+.stock-restore-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 13px;
+  border: 1px solid #b8e9ca;
+  border-radius: 10px;
+  background: #e8f8ef;
+  color: #167347;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.stock-restore-button:hover {
+  border-color: #8bd1a8;
+  background: #d3f2df;
+}
+
+.stock-restore-button:focus-visible {
+  outline: 3px solid rgba(32, 173, 103, 0.28);
+  outline-offset: 2px;
+}
+
 .chef-menu-heading {
   display: flex;
   align-items: center;
@@ -1129,6 +1192,11 @@ tbody td {
 .status-low {
   background: #ffd1d1;
   color: #d41219;
+}
+
+.status-archived {
+  background: #e7edf3;
+  color: #566a7e;
 }
 
 .action-button {
