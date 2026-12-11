@@ -36,10 +36,7 @@ if ($stockStmt) {
 } else {
   error_log("Unable to prepare kitchen stock query: " . $conn->error);
 }
-
 ?>
-
-
 
 <!doctype html>
 <html lang="en">
@@ -117,7 +114,29 @@ if ($stockStmt) {
         </div>
       </div>
 
+      <?php if (isset($_GET["added"]) && $_GET["added"] === "1"): ?>
+
+        <div class="success-message" role="status" aria-live="polite">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>New ingredient added successfully!</span>
+        </div>
+
+      <?php endif; ?>
+
       <section class="panel stock-page-panel" aria-label="Kitchen stock">
+
+        <div class="stock-toolbar">
+          <div>
+            <h2>Available Ingredients</h2>
+            <p>Manage your kitchen ingredients and quantities.</p>
+          </div>
+
+          <a href="add-stock.php" class="stock-add-button">
+            <i class="fa-solid fa-plus"></i>
+            Add Stock
+          </a>
+        </div>
+
         <div class="table-scroll">
           <table class="stock-page-table">
             <thead>
@@ -189,9 +208,14 @@ if ($stockStmt) {
                     </td>
 
                     <td>
-                      <button class="stock-update-button" type="button">
+                      <a
+                        href="update-stock.php?id=<?php echo (int) $item['id']; ?>"
+                        class="stock-update-button">
+
+                        <i class="fa-solid fa-pen-to-square"></i>
                         Update
-                      </button>
+
+                      </a>
                     </td>
 
                   </tr>
@@ -212,6 +236,14 @@ if ($stockStmt) {
       </section>
     </main>
   </div>
+  <script>
+    document.querySelectorAll(".success-message").forEach((message) => {
+      window.setTimeout(() => {
+        message.classList.add("success-message-dismissed");
+        window.setTimeout(() => message.remove(), 350);
+      }, 5000);
+    });
+  </script>
 </body>
 
 </html>
