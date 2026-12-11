@@ -178,10 +178,19 @@ if ($stockStmt) {
             <p>Manage active and archived ingredients.</p>
           </div>
 
-          <a href="add-stock.php" class="stock-add-button">
-            <i class="fa-solid fa-plus"></i>
-            Add Stock
-          </a>
+          <div class="stock-toolbar-actions">
+
+            <a href="stock-movement.php" class="stock-add-button">
+              <i class="fa-solid fa-arrow-right-arrow-left"></i>
+              Record Movement
+            </a>
+
+            <a href="add-stock.php" class="stock-add-button">
+              <i class="fa-solid fa-plus"></i>
+              Add Stock
+            </a>
+
+          </div>
         </div>
 
         <div class="table-scroll">
