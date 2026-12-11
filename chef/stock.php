@@ -51,7 +51,7 @@ if ($stockStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261205-secure-logout" />
+  <link rel="stylesheet" href="css/chef.css?v=20261211-stock-success" />
 </head>
 
 <body>
@@ -116,9 +116,16 @@ if ($stockStmt) {
 
       <?php if (isset($_GET["added"]) && $_GET["added"] === "1"): ?>
 
-        <div class="success-message" role="status" aria-live="polite">
+        <div class="stock-success-message" role="status" aria-live="polite">
           <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
           <span>New ingredient added successfully!</span>
+        </div>
+
+      <?php elseif (isset($_GET["updated"]) && $_GET["updated"] === "1"): ?>
+
+        <div class="stock-success-message" role="status" aria-live="polite">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>Ingredient updated successfully!</span>
         </div>
 
       <?php endif; ?>
@@ -237,7 +244,7 @@ if ($stockStmt) {
     </main>
   </div>
   <script>
-    document.querySelectorAll(".success-message").forEach((message) => {
+    document.querySelectorAll(".success-message, .stock-success-message").forEach((message) => {
       window.setTimeout(() => {
         message.classList.add("success-message-dismissed");
         window.setTimeout(() => message.remove(), 350);

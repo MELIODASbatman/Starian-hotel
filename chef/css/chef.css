@@ -1473,7 +1473,8 @@ tbody td {
 }
 
 /* Success message */
-.success-message {
+.success-message,
+.stock-success-message {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1486,6 +1487,7 @@ tbody td {
   border-radius: 11px;
   background: linear-gradient(105deg, #f0fff5, #e1f8e9);
   box-shadow: 0 4px 12px rgba(20, 112, 62, 0.09);
+  color: #166534;
   font-size: 14px;
   font-weight: 700;
   transition:
@@ -1508,7 +1510,8 @@ tbody td {
   transform: translateY(-6px);
 }
 
-.success-message i {
+.success-message i,
+.stock-success-message i {
   display: grid;
   width: 34px;
   height: 34px;
@@ -1525,7 +1528,8 @@ tbody td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .success-message {
+  .success-message,
+  .stock-success-message {
     transition: none;
   }
 }
@@ -1550,6 +1554,15 @@ tbody td {
 .stock-error-message i {
   flex: 0 0 auto;
   font-size: 18px;
+}
+
+.stock-form-panel > .stock-error-message {
+  margin: 20px 26px 0;
+  line-height: 1.5;
+}
+
+.stock-form-panel > .stock-error-message + form {
+  padding-top: 18px;
 }
 
 /* Add New Food Form */
