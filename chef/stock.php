@@ -185,6 +185,11 @@ if ($stockStmt) {
               Record Movement
             </a>
 
+            <a href="stock-history.php" class="stock-add-button">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              Stock History
+            </a>
+
             <a href="add-stock.php" class="stock-add-button">
               <i class="fa-solid fa-plus"></i>
               Add Stock
