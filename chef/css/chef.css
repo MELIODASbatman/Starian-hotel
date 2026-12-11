@@ -2303,13 +2303,19 @@ tbody td {
     transform 0.16s ease;
 }
 
-.orders-page .kitchen-orders-panel .kitchen-orders-table .action-button:hover:not(:disabled) {
+.orders-page
+  .kitchen-orders-panel
+  .kitchen-orders-table
+  .action-button:hover:not(:disabled) {
   background: #ffda56;
   box-shadow: 0 5px 12px rgba(7, 55, 90, 0.14);
   transform: translateY(-1px);
 }
 
-.orders-page .kitchen-orders-panel .kitchen-orders-table .action-button:focus-visible {
+.orders-page
+  .kitchen-orders-panel
+  .kitchen-orders-table
+  .action-button:focus-visible {
   outline: 3px solid rgba(22, 135, 232, 0.3);
   outline-offset: 2px;
 }
@@ -2355,7 +2361,12 @@ tbody td {
   white-space: nowrap;
 }
 
-.orders-page .kitchen-orders-panel .kitchen-orders-table tbody tr:last-child td[colspan] {
+.orders-page
+  .kitchen-orders-panel
+  .kitchen-orders-table
+  tbody
+  tr:last-child
+  td[colspan] {
   padding: 32px 16px;
   color: var(--muted);
   text-align: center;
@@ -2563,7 +2574,10 @@ tbody td {
     transform 0.16s ease;
 }
 
-.orders-page .kitchen-orders-panel .kitchen-orders-table .view-order-button:hover:not(:disabled) {
+.orders-page
+  .kitchen-orders-panel
+  .kitchen-orders-table
+  .view-order-button:hover:not(:disabled) {
   border-color: #b4cee7;
   background: #dfeeff;
   box-shadow: 0 4px 10px rgba(7, 55, 90, 0.1);
@@ -2571,7 +2585,10 @@ tbody td {
   transform: translateY(-1px);
 }
 
-.orders-page .kitchen-orders-panel .kitchen-orders-table .view-order-button:focus-visible {
+.orders-page
+  .kitchen-orders-panel
+  .kitchen-orders-table
+  .view-order-button:focus-visible {
   outline: 3px solid rgba(22, 135, 232, 0.28);
   outline-offset: 2px;
 }
@@ -2835,4 +2852,27 @@ tbody td {
   .orders-page .order-grand-total > strong {
     text-align: left;
   }
+}
+
+/* Kitchen Stock Images */
+.stock-image-cell {
+  width: 85px;
+  padding: 10px;
+}
+
+.stock-image {
+  display: block;
+  width: 65px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.stock-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f3f5;
+  color: #89919a;
+  font-size: 22px;
 }

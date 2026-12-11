@@ -1,3 +1,46 @@
+<?php
+
+// Protect the chef's stock page and connect to the database
+require_once __DIR__ . "/includes/auth.php";
+
+// Fetch all kitchen stock records
+$stockItems = [];
+
+$stockStmt = $conn->prepare("
+    SELECT
+        id,
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        minimum_quantity,
+        image
+    FROM kitchen_stock
+    ORDER BY category ASC, ingredient_name ASC
+");
+
+if ($stockStmt) {
+
+  if ($stockStmt->execute()) {
+
+    $stockResult = $stockStmt->get_result();
+
+    while ($item = $stockResult->fetch_assoc()) {
+      $stockItems[] = $item;
+    }
+  } else {
+    error_log("Unable to fetch kitchen stock: " . $stockStmt->error);
+  }
+
+  $stockStmt->close();
+} else {
+  error_log("Unable to prepare kitchen stock query: " . $conn->error);
+}
+
+?>
+
+
+
 <!doctype html>
 <html lang="en">
 
@@ -86,34 +129,83 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td class="stock-image-cell"><span class="stock-image" aria-hidden="true">🍗</span></td>
-                <th scope="row">Chicken</th>
-                <td>5 kg</td>
-                <td><span class="status status-ok">OK</span></td>
-                <td><button class="stock-update-button" type="button">Update</button></td>
-              </tr>
-              <tr>
-                <td class="stock-image-cell"><span class="stock-image" aria-hidden="true">🥩</span></td>
-                <th scope="row">Beef</th>
-                <td>3 kg</td>
-                <td><span class="status status-low">Low Stock</span></td>
-                <td><button class="stock-update-button" type="button">Update</button></td>
-              </tr>
-              <tr>
-                <td class="stock-image-cell"><span class="stock-image" aria-hidden="true">🍅</span></td>
-                <th scope="row">Tomatoes</th>
-                <td>8 kg</td>
-                <td><span class="status status-ok">OK</span></td>
-                <td><button class="stock-update-button" type="button">Update</button></td>
-              </tr>
-              <tr>
-                <td class="stock-image-cell"><span class="stock-image" aria-hidden="true">🫗</span></td>
-                <th scope="row">Cooking Oil</th>
-                <td>1 L</td>
-                <td><span class="status status-low">Low Stock</span></td>
-                <td><button class="stock-update-button" type="button">Update</button></td>
-              </tr>
+
+              <?php if (!empty($stockItems)): ?>
+
+                <?php foreach ($stockItems as $item): ?>
+
+                  <?php
+                  $quantity = (float) $item["quantity"];
+                  $minimumQuantity = (float) $item["minimum_quantity"];
+
+                  $stockStatus = $quantity <= $minimumQuantity ? "low" : "ok";
+
+                  $imageName = basename($item["image"] ?? "");
+                  $imagePath = "../img/stock/" . $imageName;
+                  ?>
+
+                  <tr>
+
+                    <td class="stock-image-cell">
+
+                      <?php if ($imageName !== "" && file_exists(__DIR__ . "/../img/stock/" . $imageName)): ?>
+
+                        <img
+                          class="stock-image"
+                          src="<?php echo htmlspecialchars($imagePath, ENT_QUOTES, "UTF-8"); ?>"
+                          alt="<?php echo htmlspecialchars($item["ingredient_name"], ENT_QUOTES, "UTF-8"); ?>">
+
+                      <?php else: ?>
+
+                        <span class="stock-image stock-image-placeholder">
+                          <i class="fa-solid fa-box"></i>
+                        </span>
+
+                      <?php endif; ?>
+
+                    </td>
+
+                    <th scope="row">
+                      <?php echo htmlspecialchars($item["ingredient_name"], ENT_QUOTES, "UTF-8"); ?>
+                    </th>
+
+                    <td>
+                      <?php echo number_format($quantity, 2); ?>
+                      <?php echo htmlspecialchars($item["unit"], ENT_QUOTES, "UTF-8"); ?>
+                    </td>
+
+                    <td>
+
+                      <?php if ($stockStatus === "low"): ?>
+
+                        <span class="status status-low">Low Stock</span>
+
+                      <?php else: ?>
+
+                        <span class="status status-ok">OK</span>
+
+                      <?php endif; ?>
+
+                    </td>
+
+                    <td>
+                      <button class="stock-update-button" type="button">
+                        Update
+                      </button>
+                    </td>
+
+                  </tr>
+
+                <?php endforeach; ?>
+
+              <?php else: ?>
+
+                <tr>
+                  <td colspan="5">No kitchen stock items found.</td>
+                </tr>
+
+              <?php endif; ?>
+
             </tbody>
           </table>
         </div>
