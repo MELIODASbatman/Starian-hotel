@@ -195,6 +195,11 @@ if ($stockStmt) {
               Add Stock
             </a>
 
+            <a href="stock-reports.php" class="stock-add-button">
+              <i class="fa-solid fa-chart-pie"></i>
+              Stock Reports
+            </a>
+
           </div>
         </div>
 
