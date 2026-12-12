@@ -19,6 +19,41 @@ if (!in_array($movement, $allowedMovements, true)) {
   $movement = "all";
 }
 
+// Get and validate the date filters
+$fromDate = isset($_GET["from_date"]) && is_string($_GET["from_date"])
+  ? $_GET["from_date"]
+  : "";
+
+$toDate = isset($_GET["to_date"]) && is_string($_GET["to_date"])
+  ? $_GET["to_date"]
+  : "";
+
+// Validate the date format
+if ($fromDate !== "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate)) {
+  $fromDate = "";
+}
+
+if ($toDate !== "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $toDate)) {
+  $toDate = "";
+}
+
+// Validate that the dates actually exist
+if ($fromDate !== "" && !checkdate(
+  (int) substr($fromDate, 5, 2),
+  (int) substr($fromDate, 8, 2),
+  (int) substr($fromDate, 0, 4)
+)) {
+  $fromDate = "";
+}
+
+if ($toDate !== "" && !checkdate(
+  (int) substr($toDate, 5, 2),
+  (int) substr($toDate, 8, 2),
+  (int) substr($toDate, 0, 4)
+)) {
+  $toDate = "";
+}
+
 // Fetch the latest stock movements, optionally filtered by ingredient
 $historyStmt = $conn->prepare("
     SELECT
@@ -35,7 +70,10 @@ $historyStmt = $conn->prepare("
     FROM kitchen_stock_transactions AS t
     INNER JOIN kitchen_stock AS s ON t.stock_id = s.id
     INNER JOIN users AS u ON t.chef_id = u.id
-    WHERE s.ingredient_name LIKE ? AND (t.transaction_type = ? OR ? = 'all')
+    WHERE s.ingredient_name LIKE ?
+    AND (? = 'all' OR t.transaction_type = ?)
+    AND (? = '' OR t.created_at >= ?)
+    AND (? = '' OR t.created_at < DATE_ADD(?, INTERVAL 1 DAY))
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT 100
 ");
@@ -44,7 +82,16 @@ $searchTerm = "%" . $search . "%";
 
 if ($historyStmt) {
 
-  if ($historyStmt->bind_param("sss", $searchTerm, $movement, $movement)) {
+  if ($historyStmt->bind_param(
+    "sssssss",
+    $searchTerm,
+    $movement,
+    $movement,
+    $fromDate,
+    $fromDate,
+    $toDate,
+    $toDate
+  )) {
 
     if ($historyStmt->execute()) {
 
@@ -79,7 +126,7 @@ if ($historyStmt) {
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-  <link rel="stylesheet" href="css/chef.css?v=20261212-stock-history-filter-style">
+  <link rel="stylesheet" href="css/chef.css?v=20261212-stock-history-clear-button">
 </head>
 
 <body>
@@ -219,12 +266,28 @@ if ($historyStmt) {
                 </option>
               </select>
 
+              <label class="sr-only" for="stock-history-from">From date</label>
+              <input
+                type="date"
+                id="stock-history-from"
+                name="from_date"
+                value="<?php echo htmlspecialchars($fromDate, ENT_QUOTES, "UTF-8"); ?>">
+
+              <label class="sr-only" for="stock-history-to">To date</label>
+              <input
+                type="date"
+                id="stock-history-to"
+                name="to_date"
+                value="<?php echo htmlspecialchars($toDate, ENT_QUOTES, "UTF-8"); ?>">
+
               <button type="submit" aria-label="Search stock history">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 Search
               </button>
-              <?php if ($search !== ""): ?>
-                <a href="stock-history.php" class="stock-history-clear-search">Clear</a>
+              <?php if ($search !== "" || $movement !== "all" || $fromDate !== "" || $toDate !== ""): ?>
+                <a href="stock-history.php" class="stock-history-clear-search">
+                  Clear Filters
+                </a>
               <?php endif; ?>
             </form>
 
