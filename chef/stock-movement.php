@@ -83,7 +83,6 @@ if (empty($_SESSION["chef_stock_movement_csrf_token"])) {
         <button class="account-button" type="button">
           <span class="account-avatar">👨‍🍳</span>
           <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
-          <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
 
       </div>

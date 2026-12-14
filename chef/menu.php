@@ -92,8 +92,7 @@ foreach ($categories as $index => $category) {
         <?php require __DIR__ . "/includes/notification-widget.php"; ?>
         <button class="account-button" type="button">
           <span class="account-avatar" aria-hidden="true">👨‍🍳</span>
-          <span>Chef Daniel</span>
-          <i class="fa-solid fa-chevron-down account-chevron"></i>
+          <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
         </button>
         <form class="chef-logout-form" method="post" action="../logout.php">
           <input type="hidden" name="csrf_token"
@@ -108,7 +107,7 @@ foreach ($categories as $index => $category) {
     <aside class="sidebar">
       <div class="chef-profile">
         <span class="chef-avatar" aria-hidden="true">👨‍🍳</span>
-        <strong>Chef Daniel</strong>
+        <strong><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></strong>
         <span>Chef</span>
       </div>
       <nav class="side-nav" aria-label="Chef navigation">

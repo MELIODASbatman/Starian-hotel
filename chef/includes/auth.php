@@ -19,7 +19,7 @@ require_once __DIR__ . "/../../php/db.php";
 $userId = (int) $_SESSION["user_id"];
 
 $stmt = $conn->prepare("
-    SELECT role, status, employment_status
+    SELECT fullname, role, status, employment_status
     FROM users
     WHERE id = ?
     LIMIT 1
@@ -51,5 +51,13 @@ if (empty($_SESSION["profile_csrf_token"])) {
   $_SESSION["profile_csrf_token"] = bin2hex(random_bytes(32));
 }
 
-// Get the chef's name
-$chefName = $_SESSION["fullname"] ?? "Chef";
+// Use the current database value so profile changes appear across chef pages.
+$chefName = trim((string) ($user["fullname"] ?? ""));
+if ($chefName === "") {
+  $chefName = trim((string) ($_SESSION["fullname"] ?? ""));
+}
+if ($chefName === "") {
+  $chefName = "Chef";
+}
+
+$_SESSION["fullname"] = $chefName;

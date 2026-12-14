@@ -428,7 +428,6 @@ if ($reportFromDate !== "" && $reportToDate !== "") {
         <button class="account-button" type="button">
           <span class="account-avatar">👨‍🍳</span>
           <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
-          <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
 
       </div>
@@ -496,6 +495,11 @@ if ($reportFromDate !== "" && $reportToDate !== "") {
         </div>
 
         <div class="stock-report-actions">
+          <a href="stock.php" class="stock-add-button">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            Back to Stock
+          </a>
+
           <button
             type="button"
             class="stock-add-button"

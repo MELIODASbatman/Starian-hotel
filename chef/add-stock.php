@@ -142,6 +142,11 @@ $stockImages = [
           <p>Register a new ingredient in your kitchen inventory.</p>
         </div>
 
+        <a class="stock-back-button" href="stock.php">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          Back to Stock
+        </a>
+
       </div>
 
       <section class="panel stock-form-panel">

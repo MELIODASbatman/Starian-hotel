@@ -459,7 +459,6 @@ $messagesStmt->close();
         <button class="account-button" type="button">
           <span class="account-avatar">👨‍🍳</span>
           <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
-          <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
 
         <form class="chef-logout-form" method="post" action="../logout.php">

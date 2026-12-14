@@ -81,7 +81,6 @@ $currentImagePath = "../img/" . rawurlencode($currentImage);
         <button class="account-button" type="button">
           <span class="account-avatar" aria-hidden="true">👨‍🍳</span>
           <span><?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?></span>
-          <i class="fa-solid fa-chevron-down account-chevron"></i>
         </button>
         <form class="chef-logout-form" method="post" action="../logout.php">
           <input type="hidden" name="csrf_token"
