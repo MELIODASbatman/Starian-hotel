@@ -399,6 +399,14 @@ if ($reportFromDate !== "" && $reportToDate !== "") {
             <i class="fa-solid fa-file-excel"></i>
             Export to Excel
           </a>
+          <a
+            href="export-stock-excel.php?from_date=<?= urlencode($_GET['from_date'] ?? '') ?>&to_date=<?= urlencode($_GET['to_date'] ?? '') ?>"
+            class="stock-add-button">
+
+            <i class="fa-solid fa-file-excel"></i>
+            Download Excel Workbook
+
+          </a>
         </div>
 
       </div>
