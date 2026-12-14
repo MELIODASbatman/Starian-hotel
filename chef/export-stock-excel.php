@@ -114,12 +114,26 @@ if ($result) {
   $totalStockOut = (int) $result->fetch_assoc()["total"];
 }
 
+// Calculate total current kitchen stock value
+$totalStockValue = 0;
+
+$result = $conn->query("
+    SELECT COALESCE(SUM(quantity * unit_cost), 0) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+");
+
+if ($result) {
+  $totalStockValue = (float) $result->fetch_assoc()["total_value"];
+}
+
 // Add summary information to Excel
 $summaryData = [
   ["Total Active Ingredients", $totalIngredients],
   ["Low Stock Ingredients", $lowStockItems],
   ["Total Stock-In Movements", $totalStockIn],
-  ["Total Stock-Out Movements", $totalStockOut]
+  ["Total Stock-Out Movements", $totalStockOut],
+  ["Total Current Stock Value", "KSh " . number_format($totalStockValue, 2)]
 ];
 
 $row = 6;
@@ -175,7 +189,7 @@ $summarySheet->getStyle("A5:B5")->applyFromArray([
 ]);
 
 // Format summary data
-$summarySheet->getStyle("A6:B9")->applyFromArray([
+$summarySheet->getStyle("A6:B10")->applyFromArray([
   "borders" => [
     "allBorders" => [
       "borderStyle" => Border::BORDER_THIN,
@@ -184,9 +198,9 @@ $summarySheet->getStyle("A6:B9")->applyFromArray([
   ]
 ]);
 
-$summarySheet->getStyle("A6:A9")->getFont()->setBold(true);
+$summarySheet->getStyle("A6:A10")->getFont()->setBold(true);
 
-$summarySheet->getStyle("B6:B9")->applyFromArray([
+$summarySheet->getStyle("B6:B10")->applyFromArray([
   "alignment" => [
     "horizontal" => Alignment::HORIZONTAL_CENTER
   ]
@@ -920,6 +934,667 @@ $movementSheet->getPageSetup()
 $movementSheet->getPageSetup()
   ->setRowsToRepeatAtTopByStartAndEnd(5, 5);
 
+// ========================================
+// WORKSHEET 5: STOCK VALUATION
+// ========================================
+
+$valuationSheet = $spreadsheet->createSheet();
+$valuationSheet->setTitle("Stock Valuation");
+
+// Insert Starian Hotel logo
+$logo = new Drawing();
+
+$logo->setName("Starian Hotel Logo");
+$logo->setDescription("Starian Hotel Logo");
+$logo->setPath($logoPath);
+
+$logo->setHeight(65);
+$logo->setCoordinates("G1");
+
+$logo->setWorksheet($valuationSheet);
+
+// Report heading
+$valuationSheet->mergeCells("A1:F1");
+$valuationSheet->setCellValue("A1", "KITCHEN STOCK VALUATION");
+
+$valuationSheet->mergeCells("A2:F2");
+$valuationSheet->setCellValue(
+  "A2",
+  "Current Financial Value of Kitchen Ingredients"
+);
+
+$valuationSheet->mergeCells("A3:F3");
+$valuationSheet->setCellValue(
+  "A3",
+  "Generated on: " . date("d M Y, h:i A")
+);
+
+// Column headings
+$valuationSheet->fromArray([
+  [
+    "INGREDIENT",
+    "CATEGORY",
+    "CURRENT QUANTITY",
+    "UNIT",
+    "UNIT COST (KSh)",
+    "TOTAL VALUE (KSh)"
+  ]
+], NULL, "A5");
+
+// Fetch ingredient valuation information
+$valuationStmt = $conn->prepare("
+    SELECT
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        unit_cost,
+        (quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    ORDER BY total_value DESC, ingredient_name ASC
+");
+
+$valuationStmt->execute();
+
+$valuationResult = $valuationStmt->get_result();
+
+$row = 6;
+
+while ($ingredient = $valuationResult->fetch_assoc()) {
+
+  $valuationSheet->setCellValue(
+    "A" . $row,
+    $ingredient["ingredient_name"]
+  );
+
+  $valuationSheet->setCellValue(
+    "B" . $row,
+    $ingredient["category"]
+  );
+
+  $valuationSheet->setCellValue(
+    "C" . $row,
+    (float) $ingredient["quantity"]
+  );
+
+  $valuationSheet->setCellValue(
+    "D" . $row,
+    $ingredient["unit"]
+  );
+
+  $valuationSheet->setCellValue(
+    "E" . $row,
+    (float) $ingredient["unit_cost"]
+  );
+
+  $valuationSheet->setCellValue(
+    "F" . $row,
+    (float) $ingredient["total_value"]
+  );
+
+  $row++;
+}
+
+$valuationStmt->close();
+
+// Format main heading
+$valuationSheet->getStyle("A1:F1")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "size" => 18,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format subtitles
+$valuationSheet->getStyle("A2:F3")->applyFromArray([
+  "font" => [
+    "italic" => true,
+    "size" => 11,
+    "color" => ["rgb" => "666666"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format column headings
+$valuationSheet->getStyle("A5:F5")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER,
+    "vertical" => Alignment::VERTICAL_CENTER,
+    "wrapText" => true
+  ]
+]);
+
+// Format table borders and financial values
+if ($row > 6) {
+
+  $valuationSheet->getStyle("A6:F" . ($row - 1))
+    ->applyFromArray([
+      "borders" => [
+        "allBorders" => [
+          "borderStyle" => Border::BORDER_THIN,
+          "color" => ["rgb" => "D9E1F2"]
+        ]
+      ]
+    ]);
+
+  // Format unit cost and total value as Kenyan currency
+  $valuationSheet->getStyle("E6:F" . ($row - 1))
+    ->getNumberFormat()
+    ->setFormatCode('"KSh " #,##0.00');
+
+  // Highlight total stock value
+  $valuationSheet->getStyle("F6:F" . ($row - 1))
+    ->getFont()
+    ->setBold(true);
+}
+
+// Set column widths
+$valuationSheet->getColumnDimension("A")->setWidth(27);
+$valuationSheet->getColumnDimension("B")->setWidth(20);
+$valuationSheet->getColumnDimension("C")->setWidth(20);
+$valuationSheet->getColumnDimension("D")->setWidth(12);
+$valuationSheet->getColumnDimension("E")->setWidth(20);
+$valuationSheet->getColumnDimension("F")->setWidth(23);
+
+// Set row heights
+$valuationSheet->getRowDimension(1)->setRowHeight(32);
+$valuationSheet->getRowDimension(2)->setRowHeight(24);
+$valuationSheet->getRowDimension(5)->setRowHeight(35);
+
+// Freeze heading rows
+$valuationSheet->freezePane("A6");
+
+// Configure printing
+$valuationSheet->getPageSetup()
+  ->setOrientation(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE
+  );
+
+$valuationSheet->getPageSetup()
+  ->setPaperSize(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4
+  );
+
+$valuationSheet->getPageSetup()
+  ->setFitToWidth(1);
+
+$valuationSheet->getPageSetup()
+  ->setFitToHeight(0);
+
+$valuationSheet->getPageSetup()
+  ->setFitToPage(true);
+
+$valuationSheet->getPageMargins()
+  ->setLeft(0.3)
+  ->setRight(0.3);
+
+$valuationSheet->getPageMargins()
+  ->setTop(0.5)
+  ->setBottom(0.5);
+
+$valuationSheet->getPageSetup()
+  ->setHorizontalCentered(true);
+
+// Repeat column headings on every printed page
+$valuationSheet->getPageSetup()
+  ->setRowsToRepeatAtTopByStartAndEnd(5, 5);
+
+// ========================================
+// WORKSHEET 6: CATEGORY VALUATION
+// ========================================
+
+$categorySheet = $spreadsheet->createSheet();
+$categorySheet->setTitle("Category Valuation");
+
+// Insert Starian Hotel logo
+$logo = new Drawing();
+
+$logo->setName("Starian Hotel Logo");
+$logo->setDescription("Starian Hotel Logo");
+$logo->setPath($logoPath);
+
+$logo->setHeight(65);
+$logo->setCoordinates("E1");
+
+$logo->setWorksheet($categorySheet);
+
+// Report heading
+$categorySheet->mergeCells("A1:D1");
+$categorySheet->setCellValue("A1", "KITCHEN STOCK VALUE BY CATEGORY");
+
+$categorySheet->mergeCells("A2:D2");
+$categorySheet->setCellValue(
+  "A2",
+  "Financial Breakdown of Kitchen Inventory"
+);
+
+$categorySheet->mergeCells("A3:D3");
+$categorySheet->setCellValue(
+  "A3",
+  "Generated on: " . date("d M Y, h:i A")
+);
+
+// Column headings
+$categorySheet->fromArray([
+  [
+    "RANK",
+    "CATEGORY",
+    "NUMBER OF INGREDIENTS",
+    "TOTAL STOCK VALUE (KSh)"
+  ]
+], NULL, "A5");
+
+// Fetch stock value grouped by category
+$categoryStmt = $conn->prepare("
+    SELECT
+        category,
+        COUNT(*) AS ingredient_count,
+        SUM(quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    GROUP BY category
+    ORDER BY total_value DESC
+");
+
+$categoryStmt->execute();
+
+$categoryResult = $categoryStmt->get_result();
+
+$row = 6;
+$rank = 1;
+
+while ($category = $categoryResult->fetch_assoc()) {
+
+  $categorySheet->setCellValue("A" . $row, $rank);
+
+  $categorySheet->setCellValue(
+    "B" . $row,
+    $category["category"]
+  );
+
+  $categorySheet->setCellValue(
+    "C" . $row,
+    (int) $category["ingredient_count"]
+  );
+
+  $categorySheet->setCellValue(
+    "D" . $row,
+    (float) $category["total_value"]
+  );
+
+  $row++;
+  $rank++;
+}
+
+$categoryStmt->close();
+
+// Format main heading
+$categorySheet->getStyle("A1:D1")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "size" => 18,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format subtitles
+$categorySheet->getStyle("A2:D3")->applyFromArray([
+  "font" => [
+    "italic" => true,
+    "size" => 11,
+    "color" => ["rgb" => "666666"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format column headings
+$categorySheet->getStyle("A5:D5")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER,
+    "vertical" => Alignment::VERTICAL_CENTER,
+    "wrapText" => true
+  ]
+]);
+
+// Format table borders and financial values
+if ($row > 6) {
+
+  $categorySheet->getStyle("A6:D" . ($row - 1))
+    ->applyFromArray([
+      "borders" => [
+        "allBorders" => [
+          "borderStyle" => Border::BORDER_THIN,
+          "color" => ["rgb" => "D9E1F2"]
+        ]
+      ]
+    ]);
+
+  // Format category stock values as Kenyan currency
+  $categorySheet->getStyle("D6:D" . ($row - 1))
+    ->getNumberFormat()
+    ->setFormatCode('"KSh " #,##0.00');
+
+  // Bold category stock values
+  $categorySheet->getStyle("D6:D" . ($row - 1))
+    ->getFont()
+    ->setBold(true);
+
+  // Center rank and ingredient count
+  $categorySheet->getStyle("A6:A" . ($row - 1))
+    ->getAlignment()
+    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+  $categorySheet->getStyle("C6:C" . ($row - 1))
+    ->getAlignment()
+    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+}
+
+// Set column widths
+$categorySheet->getColumnDimension("A")->setWidth(12);
+$categorySheet->getColumnDimension("B")->setWidth(25);
+$categorySheet->getColumnDimension("C")->setWidth(25);
+$categorySheet->getColumnDimension("D")->setWidth(28);
+
+// Set row heights
+$categorySheet->getRowDimension(1)->setRowHeight(32);
+$categorySheet->getRowDimension(2)->setRowHeight(24);
+$categorySheet->getRowDimension(5)->setRowHeight(35);
+
+// Freeze heading rows
+$categorySheet->freezePane("A6");
+
+// Configure printing
+$categorySheet->getPageSetup()
+  ->setOrientation(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE
+  );
+
+$categorySheet->getPageSetup()
+  ->setPaperSize(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4
+  );
+
+$categorySheet->getPageSetup()
+  ->setFitToWidth(1);
+
+$categorySheet->getPageSetup()
+  ->setFitToHeight(1);
+
+$categorySheet->getPageSetup()
+  ->setFitToPage(true);
+
+$categorySheet->getPageMargins()
+  ->setLeft(0.3)
+  ->setRight(0.3);
+
+$categorySheet->getPageMargins()
+  ->setTop(0.5)
+  ->setBottom(0.5);
+
+$categorySheet->getPageSetup()
+  ->setHorizontalCentered(true);
+
+// ========================================
+// WORKSHEET 7: MOST VALUABLE INGREDIENTS
+// ========================================
+
+$valuableSheet = $spreadsheet->createSheet();
+$valuableSheet->setTitle("Most Valuable Items");
+
+// Insert Starian Hotel logo
+$logo = new Drawing();
+
+$logo->setName("Starian Hotel Logo");
+$logo->setDescription("Starian Hotel Logo");
+$logo->setPath($logoPath);
+
+$logo->setHeight(65);
+$logo->setCoordinates("G1");
+
+$logo->setWorksheet($valuableSheet);
+
+// Report heading
+$valuableSheet->mergeCells("A1:F1");
+$valuableSheet->setCellValue("A1", "MOST VALUABLE KITCHEN INGREDIENTS");
+
+$valuableSheet->mergeCells("A2:F2");
+$valuableSheet->setCellValue(
+  "A2",
+  "Top 10 Ingredients by Current Stock Value"
+);
+
+$valuableSheet->mergeCells("A3:F3");
+$valuableSheet->setCellValue(
+  "A3",
+  "Generated on: " . date("d M Y, h:i A")
+);
+
+// Column headings
+$valuableSheet->fromArray([
+  [
+    "RANK",
+    "INGREDIENT",
+    "CATEGORY",
+    "CURRENT QUANTITY",
+    "UNIT COST (KSh)",
+    "TOTAL VALUE (KSh)"
+  ]
+], NULL, "A5");
+
+// Fetch the 10 most valuable ingredients
+$valuableStmt = $conn->prepare("
+    SELECT
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        unit_cost,
+        (quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    ORDER BY total_value DESC, ingredient_name ASC
+    LIMIT 10
+");
+
+$valuableStmt->execute();
+
+$valuableResult = $valuableStmt->get_result();
+
+$row = 6;
+$rank = 1;
+
+while ($ingredient = $valuableResult->fetch_assoc()) {
+
+  $valuableSheet->setCellValue("A" . $row, $rank);
+
+  $valuableSheet->setCellValue(
+    "B" . $row,
+    $ingredient["ingredient_name"]
+  );
+
+  $valuableSheet->setCellValue(
+    "C" . $row,
+    $ingredient["category"]
+  );
+
+  $valuableSheet->setCellValue(
+    "D" . $row,
+    (float) $ingredient["quantity"] . " " . $ingredient["unit"]
+  );
+
+  $valuableSheet->setCellValue(
+    "E" . $row,
+    (float) $ingredient["unit_cost"]
+  );
+
+  $valuableSheet->setCellValue(
+    "F" . $row,
+    (float) $ingredient["total_value"]
+  );
+
+  $row++;
+  $rank++;
+}
+
+$valuableStmt->close();
+
+// Format main heading
+$valuableSheet->getStyle("A1:F1")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "size" => 18,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format subtitles
+$valuableSheet->getStyle("A2:F3")->applyFromArray([
+  "font" => [
+    "italic" => true,
+    "size" => 11,
+    "color" => ["rgb" => "666666"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER
+  ]
+]);
+
+// Format column headings
+$valuableSheet->getStyle("A5:F5")->applyFromArray([
+  "font" => [
+    "bold" => true,
+    "color" => ["rgb" => "FFFFFF"]
+  ],
+  "fill" => [
+    "fillType" => Fill::FILL_SOLID,
+    "startColor" => ["rgb" => "142B49"]
+  ],
+  "alignment" => [
+    "horizontal" => Alignment::HORIZONTAL_CENTER,
+    "vertical" => Alignment::VERTICAL_CENTER,
+    "wrapText" => true
+  ]
+]);
+
+// Format table borders and financial values
+if ($row > 6) {
+
+  $valuableSheet->getStyle("A6:F" . ($row - 1))
+    ->applyFromArray([
+      "borders" => [
+        "allBorders" => [
+          "borderStyle" => Border::BORDER_THIN,
+          "color" => ["rgb" => "D9E1F2"]
+        ]
+      ]
+    ]);
+
+  // Format unit cost and total value as Kenyan currency
+  $valuableSheet->getStyle("E6:F" . ($row - 1))
+    ->getNumberFormat()
+    ->setFormatCode('"KSh " #,##0.00');
+
+  // Highlight total value
+  $valuableSheet->getStyle("F6:F" . ($row - 1))
+    ->getFont()
+    ->setBold(true);
+
+  // Center rank
+  $valuableSheet->getStyle("A6:A" . ($row - 1))
+    ->getAlignment()
+    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+}
+
+// Set column widths
+$valuableSheet->getColumnDimension("A")->setWidth(12);
+$valuableSheet->getColumnDimension("B")->setWidth(27);
+$valuableSheet->getColumnDimension("C")->setWidth(20);
+$valuableSheet->getColumnDimension("D")->setWidth(22);
+$valuableSheet->getColumnDimension("E")->setWidth(20);
+$valuableSheet->getColumnDimension("F")->setWidth(23);
+
+// Set row heights
+$valuableSheet->getRowDimension(1)->setRowHeight(32);
+$valuableSheet->getRowDimension(2)->setRowHeight(24);
+$valuableSheet->getRowDimension(5)->setRowHeight(35);
+
+// Freeze heading rows
+$valuableSheet->freezePane("A6");
+
+// Configure printing
+$valuableSheet->getPageSetup()
+  ->setOrientation(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE
+  );
+
+$valuableSheet->getPageSetup()
+  ->setPaperSize(
+    \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4
+  );
+
+$valuableSheet->getPageSetup()
+  ->setFitToWidth(1);
+
+$valuableSheet->getPageSetup()
+  ->setFitToHeight(1);
+
+$valuableSheet->getPageSetup()
+  ->setFitToPage(true);
+
+$valuableSheet->getPageMargins()
+  ->setLeft(0.3)
+  ->setRight(0.3);
+
+$valuableSheet->getPageMargins()
+  ->setTop(0.5)
+  ->setBottom(0.5);
+
+$valuableSheet->getPageSetup()
+  ->setHorizontalCentered(true);
+
 // Set the first worksheet as the active worksheet when Excel opens
 $spreadsheet->setActiveSheetIndex(0);
 
@@ -928,7 +1603,7 @@ $spreadsheet->getProperties()
   ->setCreator("Starian Hotel")
   ->setTitle("Kitchen Stock Report")
   ->setSubject("Kitchen Stock Management Report")
-  ->setDescription("Kitchen stock summary, usage, low stock and movement reports.");
+  ->setDescription("Kitchen stock summary, usage, low stock, movement reports and inventory valuation.");
 
 // Prepare download filename
 $filename = "Starian_Hotel_Stock_Report_" . date("Y-m-d") . ".xlsx";

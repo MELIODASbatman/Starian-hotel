@@ -212,6 +212,21 @@ $stockImages = [
             </div>
 
             <div class="form-group">
+              <label for="unit_cost">Unit Cost (KSh)</label>
+
+              <input
+                type="number"
+                id="unit_cost"
+                name="unit_cost"
+                min="0"
+                step="0.01"
+                placeholder="e.g. 150.00"
+                required>
+
+              <small>Enter the purchase cost of one measurement unit.</small>
+            </div>
+
+            <div class="form-group">
               <label for="minimum_quantity">Minimum Stock Level</label>
 
               <input

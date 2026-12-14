@@ -19,6 +19,7 @@ $stockStmt = $conn->prepare("
         category,
         quantity,
         unit,
+        unit_cost,
         minimum_quantity,
         image
     FROM kitchen_stock
@@ -303,6 +304,23 @@ $currentImage = $stockItem["image"] ?? "";
                 <?php endforeach; ?>
 
               </select>
+
+            </div>
+
+            <div class="form-group">
+
+              <label for="unit_cost">Unit Cost (KSh)</label>
+
+              <input
+                type="number"
+                id="unit_cost"
+                name="unit_cost"
+                min="0"
+                step="0.01"
+                value="<?php echo htmlspecialchars((string) $stockItem["unit_cost"], ENT_QUOTES, "UTF-8"); ?>"
+                required>
+
+              <small>Enter the purchase cost of one measurement unit.</small>
 
             </div>
 

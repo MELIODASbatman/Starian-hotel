@@ -25,8 +25,8 @@ $category = trim($_POST["category"] ?? "");
 $quantity = filter_var($_POST["quantity"] ?? null, FILTER_VALIDATE_FLOAT);
 $unit = trim($_POST["unit"] ?? "");
 $minimumQuantity = filter_var($_POST["minimum_quantity"] ?? null, FILTER_VALIDATE_FLOAT);
+$unitCost = filter_var($_POST["unit_cost"] ?? null, FILTER_VALIDATE_FLOAT);
 $image = trim($_POST["image"] ?? "");
-
 // Allowed categories
 $allowedCategories = [
   "Meat",
@@ -95,6 +95,8 @@ if (
   !in_array($unit, $allowedUnits, true) ||
   $minimumQuantity === false ||
   $minimumQuantity < 0 ||
+  $unitCost === false ||
+  $unitCost < 0 ||
   ($image !== "" && !in_array($image, $allowedImages, true))
 ) {
   header("Location: add-stock.php?error=invalid");
@@ -193,10 +195,11 @@ $stockStmt = $conn->prepare("
         category,
         quantity,
         unit,
+        unit_cost,
         minimum_quantity,
         image
     )
-    VALUES (?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
 ");
 
 if (!$stockStmt) {
@@ -206,11 +209,12 @@ if (!$stockStmt) {
 }
 
 $stockStmt->bind_param(
-  "ssdsds",
+  "ssdsdds",
   $ingredientName,
   $category,
   $quantity,
   $unit,
+  $unitCost,
   $minimumQuantity,
   $image
 );

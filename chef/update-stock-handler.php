@@ -35,6 +35,7 @@ $ingredientName = trim($_POST["ingredient_name"] ?? "");
 $category = trim($_POST["category"] ?? "");
 $quantity = filter_var($_POST["quantity"] ?? null, FILTER_VALIDATE_FLOAT);
 $unit = trim($_POST["unit"] ?? "");
+$unitCost = filter_var($_POST["unit_cost"] ?? null, FILTER_VALIDATE_FLOAT);
 $minimumQuantity = filter_var($_POST["minimum_quantity"] ?? null, FILTER_VALIDATE_FLOAT);
 $selectedImage = trim($_POST["image"] ?? "");
 
@@ -83,6 +84,8 @@ if (
   !in_array($unit, $allowedUnits, true) ||
   $minimumQuantity === false ||
   $minimumQuantity < 0 ||
+  $unitCost === false ||
+  $unitCost < 0 ||
   ($selectedImage !== "" && !in_array($selectedImage, $allowedImages, true))
 ) {
   header("Location: update-stock.php?id=" . $stockId . "&error=invalid");
@@ -213,6 +216,7 @@ $updateStmt = $conn->prepare("
         category = ?,
         quantity = ?,
         unit = ?,
+        unit_cost = ?,
         minimum_quantity = ?,
         image = ?
     WHERE id = ?
@@ -230,11 +234,12 @@ if (!$updateStmt) {
 }
 
 $updateStmt->bind_param(
-  "ssdsdsi",
+  "ssdsddsi",
   $ingredientName,
   $category,
   $quantity,
   $unit,
+  $unitCost,
   $minimumQuantity,
   $image,
   $stockId

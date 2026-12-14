@@ -263,6 +263,117 @@ if ($mostUsedStmt) {
   $mostUsedStmt->close();
 }
 
+// Calculate the total value of active kitchen stock
+$totalStockValue = 0;
+
+$stockValueStmt = $conn->prepare("
+    SELECT
+        COALESCE(SUM(quantity * unit_cost), 0) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+");
+
+if ($stockValueStmt && $stockValueStmt->execute()) {
+
+  $stockValueResult = $stockValueStmt->get_result();
+  $stockValueData = $stockValueResult->fetch_assoc();
+
+  $totalStockValue = (float) $stockValueData["total_value"];
+}
+
+if ($stockValueStmt) {
+  $stockValueStmt->close();
+}
+
+// Store individual ingredient stock valuations
+$stockValuations = [];
+
+// Calculate the current value of each active ingredient
+$valuationStmt = $conn->prepare("
+    SELECT
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        unit_cost,
+        (quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    ORDER BY total_value DESC, ingredient_name ASC
+");
+
+if ($valuationStmt && $valuationStmt->execute()) {
+
+  $valuationResult = $valuationStmt->get_result();
+
+  while ($row = $valuationResult->fetch_assoc()) {
+    $stockValuations[] = $row;
+  }
+}
+
+if ($valuationStmt) {
+  $valuationStmt->close();
+}
+
+// Store stock valuation grouped by category
+$categoryStockValues = [];
+
+// Calculate total stock value for each category
+$categoryValueStmt = $conn->prepare("
+    SELECT
+        category,
+        COUNT(*) AS ingredient_count,
+        SUM(quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    GROUP BY category
+    ORDER BY total_value DESC
+");
+
+if ($categoryValueStmt && $categoryValueStmt->execute()) {
+
+  $categoryValueResult = $categoryValueStmt->get_result();
+
+  while ($row = $categoryValueResult->fetch_assoc()) {
+    $categoryStockValues[] = $row;
+  }
+}
+
+if ($categoryValueStmt) {
+  $categoryValueStmt->close();
+}
+
+// Store the 10 most valuable kitchen ingredients
+$mostValuableIngredients = [];
+
+// Fetch ingredients ranked by current total stock value
+$mostValuableStmt = $conn->prepare("
+    SELECT
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        unit_cost,
+        (quantity * unit_cost) AS total_value
+    FROM kitchen_stock
+    WHERE is_active = 1
+    ORDER BY total_value DESC, ingredient_name ASC
+    LIMIT 10
+");
+
+if ($mostValuableStmt && $mostValuableStmt->execute()) {
+
+  $mostValuableResult = $mostValuableStmt->get_result();
+
+  while ($row = $mostValuableResult->fetch_assoc()) {
+    $mostValuableIngredients[] = $row;
+  }
+}
+
+if ($mostValuableStmt) {
+  $mostValuableStmt->close();
+}
+
 $reportPeriodLabel = "All available dates";
 
 if ($reportFromDate !== "" && $reportToDate !== "") {
@@ -435,6 +546,19 @@ if ($reportFromDate !== "" && $reportToDate !== "") {
 
         <div class="stock-report-card">
           <div class="stock-report-icon">
+            <i class="fa-solid fa-sack-dollar"></i>
+          </div>
+
+          <div>
+            <span>Total Current Stock Value</span>
+            <h2>
+              KSh <?php echo number_format($totalStockValue, 2); ?>
+            </h2>
+          </div>
+        </div>
+
+        <div class="stock-report-card">
+          <div class="stock-report-icon">
             <i class="fa-solid fa-boxes-stacked"></i>
           </div>
 
@@ -475,6 +599,302 @@ if ($reportFromDate !== "" && $reportToDate !== "") {
             <span>Stock Out Transactions</span>
             <h2><?php echo number_format($totalStockOut); ?></h2>
           </div>
+        </div>
+
+      </section>
+
+      <!-- Ingredient Stock Valuation Report -->
+      <section class="panel stock-valuation-panel">
+
+        <div class="stock-toolbar">
+          <div>
+            <h2>Ingredient Stock Valuation</h2>
+            <p>Current financial value of each kitchen ingredient.</p>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+
+          <table class="stock-history-table">
+
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Ingredient</th>
+                <th>Category</th>
+                <th>Current Quantity</th>
+                <th>Unit Cost</th>
+                <th>Total Value</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <?php if (!empty($stockValuations)): ?>
+
+                <?php $rank = 1; ?>
+
+                <?php foreach ($stockValuations as $ingredient): ?>
+
+                  <tr>
+
+                    <td><?php echo $rank++; ?></td>
+
+                    <td>
+                      <strong>
+                        <?php echo htmlspecialchars(
+                          $ingredient["ingredient_name"],
+                          ENT_QUOTES,
+                          "UTF-8"
+                        ); ?>
+                      </strong>
+                    </td>
+
+                    <td>
+                      <?php echo htmlspecialchars(
+                        $ingredient["category"],
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>
+                    </td>
+
+                    <td>
+                      <?php echo number_format(
+                        (float) $ingredient["quantity"],
+                        2
+                      ); ?>
+
+                      <?php echo htmlspecialchars(
+                        $ingredient["unit"],
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>
+                    </td>
+
+                    <td>
+                      KSh <?php echo number_format(
+                            (float) $ingredient["unit_cost"],
+                            2
+                          ); ?>
+                    </td>
+
+                    <td>
+                      <strong>
+                        KSh <?php echo number_format(
+                              (float) $ingredient["total_value"],
+                              2
+                            ); ?>
+                      </strong>
+                    </td>
+
+                  </tr>
+
+                <?php endforeach; ?>
+
+              <?php else: ?>
+
+                <tr>
+                  <td colspan="6">
+                    No ingredient valuation records are available.
+                  </td>
+                </tr>
+
+              <?php endif; ?>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+      <!-- Stock Value by Category -->
+      <section class="panel stock-category-valuation-panel">
+
+        <div class="stock-toolbar">
+          <div>
+            <h2>Stock Value by Category</h2>
+            <p>Financial breakdown of kitchen inventory by category.</p>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+
+          <table class="stock-history-table">
+
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Category</th>
+                <th>Number of Ingredients</th>
+                <th>Total Stock Value</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <?php if (!empty($categoryStockValues)): ?>
+
+                <?php $categoryRank = 1; ?>
+
+                <?php foreach ($categoryStockValues as $category): ?>
+
+                  <tr>
+
+                    <td><?php echo $categoryRank++; ?></td>
+
+                    <td>
+                      <strong>
+                        <?php echo htmlspecialchars(
+                          $category["category"],
+                          ENT_QUOTES,
+                          "UTF-8"
+                        ); ?>
+                      </strong>
+                    </td>
+
+                    <td>
+                      <?php echo number_format(
+                        (int) $category["ingredient_count"]
+                      ); ?>
+                    </td>
+
+                    <td>
+                      <strong>
+                        KSh <?php echo number_format(
+                              (float) $category["total_value"],
+                              2
+                            ); ?>
+                      </strong>
+                    </td>
+
+                  </tr>
+
+                <?php endforeach; ?>
+
+              <?php else: ?>
+
+                <tr>
+                  <td colspan="4">
+                    No category valuation records are available.
+                  </td>
+                </tr>
+
+              <?php endif; ?>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+      <!-- Most Valuable Ingredients -->
+      <section class="panel stock-most-valuable-panel">
+
+        <div class="stock-toolbar">
+          <div>
+            <h2>Top 10 Most Valuable Ingredients</h2>
+            <p>Ingredients ranked by their current total stock value.</p>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+
+          <table class="stock-history-table">
+
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Ingredient</th>
+                <th>Category</th>
+                <th>Current Quantity</th>
+                <th>Unit Cost</th>
+                <th>Total Value</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <?php if (!empty($mostValuableIngredients)): ?>
+
+                <?php $valueRank = 1; ?>
+
+                <?php foreach ($mostValuableIngredients as $ingredient): ?>
+
+                  <tr>
+
+                    <td>
+                      <?php echo $valueRank++; ?>
+                    </td>
+
+                    <td>
+                      <strong>
+                        <?php echo htmlspecialchars(
+                          $ingredient["ingredient_name"],
+                          ENT_QUOTES,
+                          "UTF-8"
+                        ); ?>
+                      </strong>
+                    </td>
+
+                    <td>
+                      <?php echo htmlspecialchars(
+                        $ingredient["category"],
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>
+                    </td>
+
+                    <td>
+                      <?php echo number_format(
+                        (float) $ingredient["quantity"],
+                        2
+                      ); ?>
+
+                      <?php echo htmlspecialchars(
+                        $ingredient["unit"],
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>
+                    </td>
+
+                    <td>
+                      KSh <?php echo number_format(
+                            (float) $ingredient["unit_cost"],
+                            2
+                          ); ?>
+                    </td>
+
+                    <td>
+                      <strong>
+                        KSh <?php echo number_format(
+                              (float) $ingredient["total_value"],
+                              2
+                            ); ?>
+                      </strong>
+                    </td>
+
+                  </tr>
+
+                <?php endforeach; ?>
+
+              <?php else: ?>
+
+                <tr>
+                  <td colspan="6">
+                    No ingredient valuation records are available.
+                  </td>
+                </tr>
+
+              <?php endif; ?>
+
+            </tbody>
+
+          </table>
+
         </div>
 
       </section>
