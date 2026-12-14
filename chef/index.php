@@ -88,6 +88,26 @@ $lowStockSummary = $lowStockQuery->fetch_assoc();
 $lowStockCount = (int) ($lowStockSummary["low_stock_count"] ?? 0);
 
 // ------------------------------------
+// LOW STOCK ALERT DETAILS
+// ------------------------------------
+
+$lowStockItemsQuery = $conn->query("
+    SELECT
+        ingredient_name,
+        quantity,
+        unit,
+        minimum_quantity
+    FROM kitchen_stock
+    WHERE is_active = 1
+      AND quantity <= minimum_quantity
+    ORDER BY quantity ASC
+");
+
+if (!$lowStockItemsQuery) {
+  die("Unable to fetch low stock alerts: " . $conn->error);
+}
+
+// ------------------------------------
 // TODAY'S KITCHEN ORDERS
 // ------------------------------------
 
@@ -417,7 +437,7 @@ for ($day = 0; $day < $trendDays; $day++) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261214-stock-images" />
+  <link rel="stylesheet" href="css/chef.css?v=20261214-notifications" />
 </head>
 
 <body>
@@ -667,6 +687,63 @@ for ($day = 0; $day < $trendDays; $day++) {
         </div>
 
       </section>
+
+      <?php if ($lowStockCount > 0): ?>
+
+        <section class="low-stock-alert-section">
+
+          <div class="low-stock-alert-heading">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+
+            <div>
+              <h2>Kitchen Stock Alert</h2>
+              <p>
+                <?php echo $lowStockCount; ?>
+                ingredient(s) require attention.
+              </p>
+            </div>
+          </div>
+
+          <div class="low-stock-alert-list">
+
+            <?php while ($lowStockItem = $lowStockItemsQuery->fetch_assoc()): ?>
+
+              <div class="low-stock-alert-item">
+
+                <strong>
+                  <?php echo htmlspecialchars(
+                    $lowStockItem["ingredient_name"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                  ); ?>
+                </strong>
+
+                <span>
+                  Current:
+                  <?php echo htmlspecialchars((string) $lowStockItem["quantity"]); ?>
+                  <?php echo htmlspecialchars($lowStockItem["unit"]); ?>
+                </span>
+
+                <span>
+                  Minimum:
+                  <?php echo htmlspecialchars((string) $lowStockItem["minimum_quantity"]); ?>
+                  <?php echo htmlspecialchars($lowStockItem["unit"]); ?>
+                </span>
+
+              </div>
+
+            <?php endwhile; ?>
+
+          </div>
+
+          <a href="stock.php" class="action-button">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            Manage Kitchen Stock
+          </a>
+
+        </section>
+
+      <?php endif; ?>
 
       <div class="data-grid">
 
