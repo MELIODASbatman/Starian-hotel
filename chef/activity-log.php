@@ -1,0 +1,606 @@
+<?php
+
+// Protect the chef's activity history page
+require_once __DIR__ . "/includes/auth.php";
+
+// Connect to the hotel database
+require_once __DIR__ . "/../php/db.php";
+
+// ------------------------------------
+// ACTIVITY HISTORY FILTERS
+// ------------------------------------
+
+// Search by ingredient name
+$search = trim($_GET["search"] ?? "");
+
+// Activity type filter
+$activityType = $_GET["type"] ?? "all";
+
+$allowedTypes = [
+  "all",
+  "stock_in",
+  "stock_out",
+  "ingredient_edit"
+];
+
+if (!in_array($activityType, $allowedTypes, true)) {
+  $activityType = "all";
+}
+
+// Date filters
+$dateFrom = $_GET["date_from"] ?? "";
+$dateTo = $_GET["date_to"] ?? "";
+
+// Validate date format
+if (
+  $dateFrom !== "" &&
+  !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)
+) {
+  $dateFrom = "";
+}
+
+if (
+  $dateTo !== "" &&
+  !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)
+) {
+  $dateTo = "";
+}
+
+// Pagination
+$recordsPerPage = 10;
+
+$currentPage = filter_var(
+  $_GET["page"] ?? 1,
+  FILTER_VALIDATE_INT
+);
+
+if (!$currentPage || $currentPage < 1) {
+  $currentPage = 1;
+}
+
+$offset = ($currentPage - 1) * $recordsPerPage;
+
+// ------------------------------------
+// BUILD ACTIVITY HISTORY QUERY
+// ------------------------------------
+
+$chefId = (int) $_SESSION["user_id"];
+
+$activityQuery = "
+    SELECT *
+    FROM (
+        SELECT
+            t.id AS activity_id,
+            'stock_movement' AS activity_type,
+            t.transaction_type,
+            t.quantity,
+            t.previous_quantity,
+            t.new_quantity,
+            t.reason,
+            t.created_at,
+            s.ingredient_name,
+            s.unit,
+            NULL AS field_name,
+            NULL AS old_value,
+            NULL AS new_value
+        FROM kitchen_stock_transactions t
+        INNER JOIN kitchen_stock s ON t.stock_id = s.id
+        WHERE t.chef_id = ?
+
+        UNION ALL
+
+        SELECT
+            e.id AS activity_id,
+            'ingredient_edit' AS activity_type,
+            NULL AS transaction_type,
+            NULL AS quantity,
+            NULL AS previous_quantity,
+            NULL AS new_quantity,
+            NULL AS reason,
+            e.created_at,
+            s.ingredient_name,
+            s.unit,
+            e.field_name,
+            e.old_value,
+            e.new_value
+        FROM kitchen_stock_edit_logs e
+        INNER JOIN kitchen_stock s ON e.stock_id = s.id
+        WHERE e.chef_id = ?
+    ) AS activities
+    WHERE 1 = 1
+";
+
+// Prepare query parameters
+$bindTypes = "ii";
+$bindValues = [$chefId, $chefId];
+
+// Search by ingredient name
+if ($search !== "") {
+  $activityQuery .= " AND ingredient_name LIKE ?";
+  $bindTypes .= "s";
+  $bindValues[] = "%" . $search . "%";
+}
+
+// Filter by activity type
+if ($activityType === "stock_in") {
+  $activityQuery .= " AND transaction_type = ?";
+  $bindTypes .= "s";
+  $bindValues[] = "stock_in";
+} elseif ($activityType === "stock_out") {
+  $activityQuery .= " AND transaction_type = ?";
+  $bindTypes .= "s";
+  $bindValues[] = "stock_out";
+} elseif ($activityType === "ingredient_edit") {
+  $activityQuery .= " AND activity_type = ?";
+  $bindTypes .= "s";
+  $bindValues[] = "ingredient_edit";
+}
+
+// Filter by starting date
+if ($dateFrom !== "") {
+  $activityQuery .= " AND created_at >= ?";
+  $bindTypes .= "s";
+  $bindValues[] = $dateFrom . " 00:00:00";
+}
+
+// Filter by ending date
+if ($dateTo !== "") {
+  $activityQuery .= " AND created_at <= ?";
+  $bindTypes .= "s";
+  $bindValues[] = $dateTo . " 23:59:59";
+}
+
+// Sort newest activities first
+$activityQuery .= " ORDER BY created_at DESC, activity_id DESC";
+
+// ------------------------------------
+// COUNT FILTERED ACTIVITY RECORDS
+// ------------------------------------
+
+$countQuery = "
+    SELECT COUNT(*) AS total_records
+    FROM (" . $activityQuery . ") AS filtered_activities
+";
+
+$countStmt = $conn->prepare($countQuery);
+
+if (!$countStmt) {
+  error_log("Unable to prepare activity count query: " . $conn->error);
+  die("Unable to load activity history.");
+}
+
+// Bind parameters dynamically
+$countParams = [$bindTypes];
+
+foreach ($bindValues as $key => $value) {
+  $countParams[] = &$bindValues[$key];
+}
+
+call_user_func_array(
+  [$countStmt, "bind_param"],
+  $countParams
+);
+
+$countStmt->execute();
+
+$countResult = $countStmt->get_result();
+$countData = $countResult->fetch_assoc();
+
+$totalRecords = (int) ($countData["total_records"] ?? 0);
+
+$countStmt->close();
+
+// Calculate total pages
+$totalPages = (int) ceil($totalRecords / $recordsPerPage);
+
+// ------------------------------------
+// FETCH PAGINATED ACTIVITY RECORDS
+// ------------------------------------
+
+$activityQuery .= " LIMIT ? OFFSET ?";
+
+$bindTypes .= "ii";
+$bindValues[] = $recordsPerPage;
+$bindValues[] = $offset;
+
+$activityStmt = $conn->prepare($activityQuery);
+
+if (!$activityStmt) {
+  error_log("Unable to prepare activity history query: " . $conn->error);
+  die("Unable to load activity history.");
+}
+
+// Bind all parameters dynamically
+$activityParams = [$bindTypes];
+
+foreach ($bindValues as $key => $value) {
+  $activityParams[] = &$bindValues[$key];
+}
+
+call_user_func_array(
+  [$activityStmt, "bind_param"],
+  $activityParams
+);
+
+if (!$activityStmt->execute()) {
+  error_log("Unable to retrieve activity history: " . $activityStmt->error);
+  die("Unable to load activity history.");
+}
+
+$activityResult = $activityStmt->get_result();
+
+$activities = [];
+
+while ($row = $activityResult->fetch_assoc()) {
+  $activities[] = $row;
+}
+
+$activityStmt->close();
+?>
+
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Kitchen Activity History | Starian Hotel</title>
+
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <link rel="stylesheet" href="css/chef.css?v=20261215-activity-log">
+</head>
+
+<body>
+
+  <div class="dashboard">
+
+    <input class="menu-checkbox" type="checkbox" id="chef-menu">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+
+      <a class="brand" href="index.php">
+        <img src="../img/starianlogo.png" alt="">
+        <span>Starian <strong>Hotel</strong></span>
+      </a>
+
+      <label class="menu-toggle" for="chef-menu">
+        <i class="fa-solid fa-bars"></i>
+      </label>
+
+      <div class="topbar-actions">
+
+        <?php require __DIR__ . "/includes/notification-widget.php"; ?>
+
+        <button class="account-button" type="button">
+          <span class="account-avatar">
+            <i class="fa-solid fa-user"></i>
+          </span>
+
+          <span>
+            <?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?>
+          </span>
+        </button>
+
+        <form class="chef-logout-form" method="post" action="../logout.php">
+
+          <input
+            type="hidden"
+            name="csrf_token"
+            value="<?php echo htmlspecialchars($_SESSION["profile_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+
+          <button class="logout-button" type="submit">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            Logout
+          </button>
+
+        </form>
+
+      </div>
+
+    </header>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="chef-profile">
+        <span class="chef-avatar">👨‍🍳</span>
+
+        <strong>
+          <?php echo htmlspecialchars($chefName, ENT_QUOTES, "UTF-8"); ?>
+        </strong>
+
+        <span>Chef</span>
+      </div>
+
+      <nav class="side-nav" aria-label="Chef navigation">
+
+        <a href="index.php">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="orders.php">
+          <i class="fa-solid fa-utensils"></i>
+          <span>Orders</span>
+        </a>
+
+        <a href="stock.php">
+          <i class="fa-solid fa-cube"></i>
+          <span>Stock</span>
+        </a>
+
+        <a href="activity-log.php" class="active" aria-current="page">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Activity History</span>
+        </a>
+
+        <a href="menu.php">
+          <i class="fa-solid fa-bell-concierge"></i>
+          <span>Menu</span>
+        </a>
+
+        <a href="messages.php">
+          <i class="fa-solid fa-envelope"></i>
+          <span>Messages</span>
+        </a>
+
+      </nav>
+
+      <p class="sidebar-motto">
+        Good Food<br>
+        Great Stay
+        <span>Better Moments</span>
+      </p>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <div class="page-heading">
+
+        <h1>Kitchen Activity History</h1>
+
+        <p>
+          Monitor kitchen stock movements and ingredient updates.
+        </p>
+
+      </div>
+
+      <!-- Activity Filters -->
+      <section class="panel activity-filter-panel">
+
+        <h2 class="panel-heading">
+          <i class="fa-solid fa-filter"></i>
+          Filter Activity
+        </h2>
+
+        <form method="GET" action="activity-log.php" class="activity-filter-form">
+
+          <div class="form-group">
+            <label for="search">Search Ingredient</label>
+            <input
+              type="text"
+              id="search"
+              name="search"
+              placeholder="Enter ingredient name..."
+              value="<?php echo htmlspecialchars($search, ENT_QUOTES, "UTF-8"); ?>">
+          </div>
+
+          <div class="form-group">
+            <label for="type">Activity Type</label>
+            <select id="type" name="type">
+              <option value="all" <?php echo $activityType === "all" ? "selected" : ""; ?>>
+                All Activities
+              </option>
+              <option value="stock_in" <?php echo $activityType === "stock_in" ? "selected" : ""; ?>>
+                Stock Added
+              </option>
+              <option value="stock_out" <?php echo $activityType === "stock_out" ? "selected" : ""; ?>>
+                Stock Deducted
+              </option>
+              <option value="ingredient_edit" <?php echo $activityType === "ingredient_edit" ? "selected" : ""; ?>>
+                Ingredient Updates
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="date_from">From Date</label>
+            <input
+              type="date"
+              id="date_from"
+              name="date_from"
+              value="<?php echo htmlspecialchars($dateFrom, ENT_QUOTES, "UTF-8"); ?>">
+          </div>
+
+          <div class="form-group">
+            <label for="date_to">To Date</label>
+            <input
+              type="date"
+              id="date_to"
+              name="date_to"
+              value="<?php echo htmlspecialchars($dateTo, ENT_QUOTES, "UTF-8"); ?>">
+          </div>
+
+          <div class="activity-filter-buttons">
+            <button type="submit" class="primary-button">
+              <i class="fa-solid fa-filter"></i> Apply Filters
+            </button>
+
+            <a href="activity-log.php" class="secondary-button">
+              <i class="fa-solid fa-rotate-left"></i> Clear
+            </a>
+          </div>
+
+        </form>
+
+      </section>
+
+      <!-- Activity Records -->
+      <section class="panel activity-records-panel">
+
+        <div class="panel-heading">
+          <h2>
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            Activity Records
+          </h2>
+
+          <span class="activity-count">
+            <?php echo number_format($totalRecords); ?> Records
+          </span>
+        </div>
+
+        <?php if (empty($activities)): ?>
+
+          <div class="empty-state">
+            <i class="fa-solid fa-clock"></i>
+            <h3>No Activity Found</h3>
+            <p>There are no kitchen activities matching your filters.</p>
+          </div>
+
+        <?php else: ?>
+
+          <div class="activity-list">
+
+            <?php foreach ($activities as $activity): ?>
+
+              <?php if ($activity["activity_type"] === "stock_movement"): ?>
+
+                <div class="activity-item">
+
+                  <div class="activity-icon <?php echo $activity["transaction_type"] === "stock_in" ? "stock-in" : "stock-out"; ?>">
+                    <i class="fa-solid <?php echo $activity["transaction_type"] === "stock_in" ? "fa-arrow-down" : "fa-arrow-up"; ?>"></i>
+                  </div>
+
+                  <div class="activity-details">
+
+                    <h3>
+                      <?php echo htmlspecialchars($activity["ingredient_name"], ENT_QUOTES, "UTF-8"); ?>
+                    </h3>
+
+                    <p>
+                      <?php echo $activity["transaction_type"] === "stock_in" ? "Stock Added" : "Stock Deducted"; ?>
+                    </p>
+
+                    <span>
+                      Quantity:
+                      <strong>
+                        <?php echo number_format((float)$activity["quantity"], 2); ?>
+                        <?php echo htmlspecialchars($activity["unit"], ENT_QUOTES, "UTF-8"); ?>
+                      </strong>
+                    </span>
+
+                    <span>
+                      Previous:
+                      <?php echo number_format((float)$activity["previous_quantity"], 2); ?>
+                      |
+                      New:
+                      <?php echo number_format((float)$activity["new_quantity"], 2); ?>
+                    </span>
+
+                    <?php if (!empty($activity["reason"])): ?>
+                      <p class="activity-reason">
+                        Reason: <?php echo htmlspecialchars($activity["reason"], ENT_QUOTES, "UTF-8"); ?>
+                      </p>
+                    <?php endif; ?>
+
+                  </div>
+
+                  <div class="activity-date">
+                    <?php echo date("d M Y, h:i A", strtotime($activity["created_at"])); ?>
+                  </div>
+
+                </div>
+
+              <?php else: ?>
+
+                <div class="activity-item">
+
+                  <div class="activity-icon ingredient-edit">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </div>
+
+                  <div class="activity-details">
+
+                    <h3>
+                      <?php echo htmlspecialchars($activity["ingredient_name"], ENT_QUOTES, "UTF-8"); ?>
+                    </h3>
+
+                    <p>Ingredient Updated</p>
+
+                    <span>
+                      Field:
+                      <strong>
+                        <?php echo htmlspecialchars(ucwords(str_replace("_", " ", $activity["field_name"])), ENT_QUOTES, "UTF-8"); ?>
+                      </strong>
+                    </span>
+
+                    <span>
+                      Previous:
+                      <?php echo htmlspecialchars($activity["old_value"] ?? "Empty", ENT_QUOTES, "UTF-8"); ?>
+                    </span>
+
+                    <span>
+                      New:
+                      <?php echo htmlspecialchars($activity["new_value"] ?? "Empty", ENT_QUOTES, "UTF-8"); ?>
+                    </span>
+
+                  </div>
+
+                  <div class="activity-date">
+                    <?php echo date("d M Y, h:i A", strtotime($activity["created_at"])); ?>
+                  </div>
+
+                </div>
+
+              <?php endif; ?>
+
+            <?php endforeach; ?>
+
+          </div>
+
+        <?php endif; ?>
+
+      </section>
+
+      <!-- Activity Pagination -->
+      <?php if ($totalPages > 1): ?>
+
+        <div class="activity-pagination">
+
+          <?php if ($currentPage > 1): ?>
+            <a href="?<?php echo http_build_query(array_merge($_GET, ["page" => $currentPage - 1])); ?>">
+              <i class="fa-solid fa-chevron-left"></i>
+              Previous
+            </a>
+          <?php endif; ?>
+
+          <span>
+            Page <?php echo $currentPage; ?>
+            of <?php echo $totalPages; ?>
+          </span>
+
+          <?php if ($currentPage < $totalPages): ?>
+            <a href="?<?php echo http_build_query(array_merge($_GET, ["page" => $currentPage + 1])); ?>">
+              Next
+              <i class="fa-solid fa-chevron-right"></i>
+            </a>
+          <?php endif; ?>
+
+        </div>
+
+      <?php endif; ?>
+
+    </main>
+
+  </div>
+
+</body>
+
+</html>

@@ -422,6 +422,73 @@ for ($day = 0; $day < $trendDays; $day++) {
   $stockTrendValues[] = round($stockValueForDay, 2);
 }
 
+// ------------------------------------
+// FETCH RECENT KITCHEN ACTIVITIES
+// ------------------------------------
+
+$chefActivities = [];
+
+$chefActivityStmt = $conn->prepare("
+    SELECT
+        t.id AS activity_id,
+        'stock_movement' AS activity_type,
+        t.transaction_type,
+        t.quantity,
+        t.previous_quantity,
+        t.new_quantity,
+        t.reason,
+        t.created_at,
+        s.ingredient_name,
+        s.unit,
+        NULL AS field_name,
+        NULL AS old_value,
+        NULL AS new_value
+    FROM kitchen_stock_transactions t
+    INNER JOIN kitchen_stock s ON t.stock_id = s.id
+    WHERE t.chef_id = ?
+
+    UNION ALL
+
+    SELECT
+        e.id AS activity_id,
+        'ingredient_edit' AS activity_type,
+        NULL AS transaction_type,
+        NULL AS quantity,
+        NULL AS previous_quantity,
+        NULL AS new_quantity,
+        NULL AS reason,
+        e.created_at,
+        s.ingredient_name,
+        s.unit,
+        e.field_name,
+        e.old_value,
+        e.new_value
+    FROM kitchen_stock_edit_logs e
+    INNER JOIN kitchen_stock s ON e.stock_id = s.id
+    WHERE e.chef_id = ?
+
+    ORDER BY created_at DESC
+    LIMIT 8
+");
+
+if ($chefActivityStmt) {
+
+  $chefId = (int) $_SESSION["user_id"];
+
+  $chefActivityStmt->bind_param("ii", $chefId, $chefId);
+
+  if ($chefActivityStmt->execute()) {
+
+    $chefActivityResult = $chefActivityStmt->get_result();
+
+    while ($activity = $chefActivityResult->fetch_assoc()) {
+      $chefActivities[] = $activity;
+    }
+  }
+
+  $chefActivityStmt->close();
+}
+
 ?>
 
 <!doctype html>
@@ -437,7 +504,7 @@ for ($day = 0; $day < $trendDays; $day++) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261214-notifications" />
+  <link rel="stylesheet" href="css/chef.css?v=20261215-collapsible-activity" />
 </head>
 
 <body>
@@ -744,6 +811,144 @@ for ($day = 0; $day < $trendDays; $day++) {
         </section>
 
       <?php endif; ?>
+
+      <!-- Recent Kitchen Activity -->
+      <details class="panel chef-activity-panel">
+
+        <summary class="chef-activity-summary">
+
+          <span>
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            Recent Kitchen Activity
+
+            <span class="chef-activity-count">
+              <?php echo count($chefActivities); ?>
+            </span>
+          </span>
+
+          <i class="fa-solid fa-chevron-down chef-activity-arrow"></i>
+
+        </summary>
+
+        <div class="chef-activity-list">
+
+          <?php if (!empty($chefActivities)): ?>
+
+            <?php foreach ($chefActivities as $activity): ?>
+
+              <?php
+              $isIngredientEdit = $activity["activity_type"] === "ingredient_edit";
+
+              if ($isIngredientEdit) {
+                $activityIcon = "fa-pen-to-square";
+                $activityLabel = "Ingredient Updated";
+                $activityClass = "activity-stock-edit";
+              } else {
+                $isStockIn = $activity["transaction_type"] === "stock_in";
+
+                $activityIcon = $isStockIn
+                  ? "fa-circle-plus"
+                  : "fa-circle-minus";
+
+                $activityLabel = $isStockIn
+                  ? "Stock Added"
+                  : "Stock Deducted";
+
+                $activityClass = $isStockIn
+                  ? "activity-stock-in"
+                  : "activity-stock-out";
+              }
+              ?>
+
+              <div class="chef-activity-item">
+
+                <span class="chef-activity-icon <?php echo $activityClass; ?>">
+                  <i class="fa-solid <?php echo $activityIcon; ?>"></i>
+                </span>
+
+                <div class="chef-activity-details">
+
+                  <strong>
+                    <?php echo htmlspecialchars($activityLabel, ENT_QUOTES, "UTF-8"); ?>
+                    -
+                    <?php echo htmlspecialchars($activity["ingredient_name"], ENT_QUOTES, "UTF-8"); ?>
+                  </strong>
+
+                  <?php if ($isIngredientEdit): ?>
+
+                    <p>
+                      Field changed:
+                      <?php echo htmlspecialchars(
+                        ucwords(str_replace("_", " ", $activity["field_name"])),
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>
+                    </p>
+
+                    <small>
+                      Previous:
+                      <?php echo htmlspecialchars((string) $activity["old_value"], ENT_QUOTES, "UTF-8"); ?>
+
+                      &nbsp;|&nbsp;
+
+                      New:
+                      <?php echo htmlspecialchars((string) $activity["new_value"], ENT_QUOTES, "UTF-8"); ?>
+                    </small>
+
+                  <?php else: ?>
+
+                    <p>
+                      Quantity:
+                      <?php echo htmlspecialchars((string) $activity["quantity"], ENT_QUOTES, "UTF-8"); ?>
+                      <?php echo htmlspecialchars($activity["unit"], ENT_QUOTES, "UTF-8"); ?>
+                    </p>
+
+                    <small>
+                      Before:
+                      <?php echo htmlspecialchars((string) $activity["previous_quantity"], ENT_QUOTES, "UTF-8"); ?>
+
+                      &nbsp;|&nbsp;
+
+                      After:
+                      <?php echo htmlspecialchars((string) $activity["new_quantity"], ENT_QUOTES, "UTF-8"); ?>
+                    </small>
+
+                    <?php if (!empty($activity["reason"])): ?>
+                      <small>
+                        Reason:
+                        <?php echo htmlspecialchars($activity["reason"], ENT_QUOTES, "UTF-8"); ?>
+                      </small>
+                    <?php endif; ?>
+
+                  <?php endif; ?>
+
+                </div>
+
+                <time>
+                  <?php echo htmlspecialchars(
+                    date("d M Y, h:i A", strtotime($activity["created_at"])),
+                    ENT_QUOTES,
+                    "UTF-8"
+                  ); ?>
+                </time>
+
+              </div>
+
+            <?php endforeach; ?>
+
+          <?php else: ?>
+
+            <p class="chef-activity-empty">
+              No kitchen activities recorded yet.
+            </p>
+
+          <?php endif; ?>
+
+        </div>
+
+      </details>
+
+
 
       <div class="data-grid">
 

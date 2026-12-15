@@ -38,17 +38,6 @@ $allowedCategories = [
   "Other"
 ];
 
-// Allowed measurement units
-$allowedUnits = [
-  "kg",
-  "grams",
-  "litres",
-  "ml",
-  "pieces",
-  "packets",
-  "bags",
-  "bottles"
-];
 
 // Allowed stock images
 $allowedImages = [
@@ -187,7 +176,12 @@ if (
   exit;
 }
 
-// Insert the ingredient into the database
+// ------------------------------------
+// SAVE INGREDIENT AND INITIAL ACTIVITY
+// ------------------------------------
+
+$conn->begin_transaction();
+
 $stockStmt = $conn->prepare("
     INSERT INTO kitchen_stock
     (
@@ -203,7 +197,19 @@ $stockStmt = $conn->prepare("
 ");
 
 if (!$stockStmt) {
+
+  $conn->rollback();
+
   error_log("Unable to prepare stock insert: " . $conn->error);
+
+  if ($uploadedImage && $image !== null) {
+    $imagePath = $uploadDirectory . basename($image);
+
+    if (is_file($imagePath)) {
+      unlink($imagePath);
+    }
+  }
+
   header("Location: add-stock.php?error=save");
   exit;
 }
@@ -219,20 +225,13 @@ $stockStmt->bind_param(
   $image
 );
 
-if ($stockStmt->execute()) {
-
-  $stockStmt->close();
-
-  // Generate a new token after successful submission
-  $_SESSION["chef_stock_csrf_token"] = bin2hex(random_bytes(32));
-
-  header("Location: stock.php?added=1");
-  exit;
-} else {
+if (!$stockStmt->execute()) {
 
   error_log("Unable to save kitchen stock: " . $stockStmt->error);
 
-  // Remove the uploaded image if the database insert fails
+  $stockStmt->close();
+  $conn->rollback();
+
   if ($uploadedImage && $image !== null) {
     $imagePath = $uploadDirectory . basename($image);
 
@@ -241,8 +240,122 @@ if ($stockStmt->execute()) {
     }
   }
 
-  $stockStmt->close();
+  header("Location: add-stock.php?error=save");
+  exit;
+}
+
+// Get the newly created ingredient ID
+$stockId = $conn->insert_id;
+
+$stockStmt->close();
+
+
+// ------------------------------------
+// RECORD INITIAL STOCK ACTIVITY
+// ------------------------------------
+
+$transactionType = "stock_in";
+$previousQuantity = 0;
+$newQuantity = $quantity;
+$reason = "Initial stock entry";
+
+$activityStmt = $conn->prepare("
+    INSERT INTO kitchen_stock_transactions
+    (
+        stock_id,
+        chef_id,
+        transaction_type,
+        quantity,
+        previous_quantity,
+        new_quantity,
+        reason
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+");
+
+if (!$activityStmt) {
+
+  error_log(
+    "Unable to prepare initial stock activity: " .
+      $conn->error
+  );
+
+  $conn->rollback();
+
+  if ($uploadedImage && $image !== null) {
+    $imagePath = $uploadDirectory . basename($image);
+
+    if (is_file($imagePath)) {
+      unlink($imagePath);
+    }
+  }
 
   header("Location: add-stock.php?error=save");
   exit;
 }
+
+$chefId = (int) $_SESSION["user_id"];
+
+$activityStmt->bind_param(
+  "iisddds",
+  $stockId,
+  $chefId,
+  $transactionType,
+  $quantity,
+  $previousQuantity,
+  $newQuantity,
+  $reason
+);
+
+if (!$activityStmt->execute()) {
+
+  error_log(
+    "Unable to record initial stock activity: " .
+      $activityStmt->error
+  );
+
+  $activityStmt->close();
+  $conn->rollback();
+
+  if ($uploadedImage && $image !== null) {
+    $imagePath = $uploadDirectory . basename($image);
+
+    if (is_file($imagePath)) {
+      unlink($imagePath);
+    }
+  }
+
+  header("Location: add-stock.php?error=save");
+  exit;
+}
+
+$activityStmt->close();
+
+
+// ------------------------------------
+// COMPLETE THE DATABASE TRANSACTION
+// ------------------------------------
+
+if (!$conn->commit()) {
+
+  error_log("Unable to commit stock transaction: " . $conn->error);
+
+  $conn->rollback();
+
+  if ($uploadedImage && $image !== null) {
+    $imagePath = $uploadDirectory . basename($image);
+
+    if (is_file($imagePath)) {
+      unlink($imagePath);
+    }
+  }
+
+  header("Location: add-stock.php?error=save");
+  exit;
+}
+
+// Generate a new token after successful submission
+$_SESSION["chef_stock_csrf_token"] = bin2hex(random_bytes(32));
+
+header("Location: stock.php?added=1");
+exit;

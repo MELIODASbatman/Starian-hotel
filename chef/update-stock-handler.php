@@ -92,9 +92,16 @@ if (
   exit;
 }
 
-// Get the existing image before updating
+// Get the existing stock information before updating
 $currentStmt = $conn->prepare("
-    SELECT image
+    SELECT
+        image,
+        ingredient_name,
+        category,
+        quantity,
+        unit,
+        unit_cost,
+        minimum_quantity
     FROM kitchen_stock
     WHERE id = ?
     LIMIT 1
@@ -117,6 +124,21 @@ if (!$currentStock) {
   header("Location: stock.php");
   exit;
 }
+
+// Capture the previous stock details
+$previousQuantity = (float) $currentStock["quantity"];
+$previousUnit = $currentStock["unit"];
+$previousName = $currentStock["ingredient_name"];
+
+// Capture the original ingredient details
+$previousDetails = [
+  "ingredient_name" => $currentStock["ingredient_name"],
+  "category" => $currentStock["category"],
+  "unit_cost" => (float) $currentStock["unit_cost"],
+  "minimum_quantity" => (float) $currentStock["minimum_quantity"],
+  "unit" => $currentStock["unit"],
+  "image" => $currentStock["image"] ?? ""
+];
 
 // Keep the current image unless another one is selected
 $image = $currentStock["image"] ?? "";
@@ -208,6 +230,48 @@ if ($image === "") {
   $image = null;
 }
 
+// Prepare the updated ingredient details
+$newDetails = [
+  "ingredient_name" => $ingredientName,
+  "category" => $category,
+  "unit_cost" => (float) $unitCost,
+  "minimum_quantity" => (float) $minimumQuantity,
+  "unit" => $unit,
+  "image" => $image ?? ""
+];
+
+// Identify which ingredient details have changed
+$changedDetails = [];
+
+foreach ($newDetails as $field => $newValue) {
+
+  $oldValue = $previousDetails[$field];
+
+  if (in_array($field, ["unit_cost", "minimum_quantity"], true)) {
+    $hasChanged = abs((float) $oldValue - (float) $newValue) > 0.00001;
+  } else {
+    $hasChanged = (string) $oldValue !== (string) $newValue;
+  }
+
+  if ($hasChanged) {
+    $changedDetails[$field] = [
+      "old" => (string) $oldValue,
+      "new" => (string) $newValue
+    ];
+  }
+}
+
+// Detect stock quantity changes
+$quantityDifference = abs($quantity - $previousQuantity);
+
+$transactionType = null;
+
+if ($unit === $previousUnit && $quantityDifference > 0.00001) {
+  $transactionType = $quantity > $previousQuantity
+    ? "stock_in"
+    : "stock_out";
+}
+
 // Update the database
 $updateStmt = $conn->prepare("
     UPDATE kitchen_stock
@@ -249,6 +313,102 @@ $updateStmt->bind_param(
 if ($updateStmt->execute()) {
 
   $updateStmt->close();
+
+  // Record stock quantity changes in the activity log
+  if ($transactionType !== null) {
+
+    $reason = "Stock quantity adjusted during ingredient edit";
+
+    $transactionStmt = $conn->prepare("
+        INSERT INTO kitchen_stock_transactions (
+            stock_id,
+            chef_id,
+            transaction_type,
+            quantity,
+            previous_quantity,
+            new_quantity,
+            reason
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    if (!$transactionStmt) {
+      error_log("Unable to prepare stock activity record: " . $conn->error);
+      die("Stock was updated, but the activity record could not be prepared.");
+    }
+
+    $chefId = (int) $_SESSION["user_id"];
+
+    $transactionStmt->bind_param(
+      "iisddds",
+      $stockId,
+      $chefId,
+      $transactionType,
+      $quantityDifference,
+      $previousQuantity,
+      $quantity,
+      $reason
+    );
+
+    if (!$transactionStmt->execute()) {
+      error_log("Unable to record stock activity: " . $transactionStmt->error);
+      $transactionStmt->close();
+      die("Stock was updated, but the activity record could not be saved.");
+    }
+
+    $transactionStmt->close();
+  }
+
+  // Record ingredient detail changes
+  if (!empty($changedDetails)) {
+
+    $chefId = (int) $_SESSION["user_id"];
+
+    $editLogStmt = $conn->prepare("
+        INSERT INTO kitchen_stock_edit_logs (
+            stock_id,
+            chef_id,
+            field_name,
+            old_value,
+            new_value
+        )
+        VALUES (?, ?, ?, ?, ?)
+    ");
+
+    if (!$editLogStmt) {
+      error_log("Unable to prepare ingredient edit log: " . $conn->error);
+      die("Ingredient updated, but the edit log could not be prepared.");
+    }
+
+    foreach ($changedDetails as $field => $values) {
+
+      $oldValue = $values["old"];
+      $newValue = $values["new"];
+
+      $editLogStmt->bind_param(
+        "iisss",
+        $stockId,
+        $chefId,
+        $field,
+        $oldValue,
+        $newValue
+      );
+
+      if (!$editLogStmt->execute()) {
+        error_log("Unable to save ingredient edit log: " . $editLogStmt->error);
+        $editLogStmt->close();
+        die("Ingredient updated, but an edit record could not be saved.");
+      }
+    }
+
+    $editLogStmt->close();
+  }
+
+  // Generate a fresh CSRF token
+  $_SESSION["chef_stock_csrf_token"] = bin2hex(random_bytes(32));
+
+  header("Location: stock.php?updated=1");
+  exit;
 
   // Generate a fresh CSRF token
   $_SESSION["chef_stock_csrf_token"] = bin2hex(random_bytes(32));
