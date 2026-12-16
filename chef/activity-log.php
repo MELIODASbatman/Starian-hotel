@@ -154,6 +154,137 @@ if ($dateTo !== "") {
 $activityQuery .= " ORDER BY created_at DESC, activity_id DESC";
 
 // ------------------------------------
+// EXPORT ACTIVITY HISTORY TO EXCEL
+// ------------------------------------
+
+if (isset($_GET["export"]) && $_GET["export"] === "excel") {
+
+  require_once __DIR__ . "/../vendor/autoload.php";
+
+  $exportStmt = $conn->prepare($activityQuery);
+
+  if (!$exportStmt) {
+    error_log("Excel export preparation failed: " . $conn->error);
+    die("Unable to export activity history.");
+  }
+
+  // Bind the existing filter parameters
+  $exportParams = [$bindTypes];
+
+  foreach ($bindValues as $key => $value) {
+    $exportParams[] = &$bindValues[$key];
+  }
+
+  call_user_func_array(
+    [$exportStmt, "bind_param"],
+    $exportParams
+  );
+
+  if (!$exportStmt->execute()) {
+    error_log("Excel export failed: " . $exportStmt->error);
+    die("Unable to export activity history.");
+  }
+
+  $exportResult = $exportStmt->get_result();
+
+  $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+  $sheet = $spreadsheet->getActiveSheet();
+  $sheet->setTitle("Kitchen Activity");
+
+  // Excel headings
+  $headers = [
+    "Date",
+    "Ingredient",
+    "Activity",
+    "Quantity",
+    "Unit",
+    "Previous Quantity",
+    "New Quantity",
+    "Field Changed",
+    "Previous Value",
+    "New Value",
+    "Reason"
+  ];
+
+  $sheet->fromArray($headers, null, "A1");
+
+  $rowNumber = 2;
+
+  while ($activity = $exportResult->fetch_assoc()) {
+
+    $isMovement = $activity["activity_type"] === "stock_movement";
+
+    $activityName = $isMovement
+      ? ($activity["transaction_type"] === "stock_in"
+        ? "Stock Added"
+        : "Stock Deducted")
+      : "Ingredient Updated";
+
+    $rowData = [
+      $activity["created_at"],
+      $activity["ingredient_name"],
+      $activityName,
+      $isMovement ? $activity["quantity"] : "",
+      $activity["unit"],
+      $isMovement ? $activity["previous_quantity"] : "",
+      $isMovement ? $activity["new_quantity"] : "",
+      $activity["field_name"] ?? "",
+      $activity["old_value"] ?? "",
+      $activity["new_value"] ?? "",
+      $activity["reason"] ?? ""
+    ];
+
+    foreach ($rowData as $columnIndex => $value) {
+
+      $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(
+        $columnIndex + 1
+      );
+
+      $sheet->setCellValueExplicit(
+        $cell . $rowNumber,
+        (string) $value,
+        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+      );
+    }
+
+    $rowNumber++;
+  }
+
+  $exportStmt->close();
+
+  // Format column headings
+  $sheet->getStyle("A1:K1")->getFont()->setBold(true);
+
+  $sheet->getStyle("A1:K1")->getAlignment()
+    ->setHorizontal(
+      \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+    );
+
+  // Automatically adjust column widths
+  foreach (range("A", "K") as $column) {
+    $sheet->getColumnDimension($column)->setAutoSize(true);
+  }
+
+  // Download Excel file
+  $filename = "Kitchen_Activity_History_" . date("Y-m-d") . ".xlsx";
+
+  if (ob_get_length()) {
+    ob_end_clean();
+  }
+
+  header("Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  header("Content-Disposition: attachment; filename=\"" . $filename . "\"");
+  header("Cache-Control: max-age=0");
+
+  $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+  $writer->save("php://output");
+
+  $spreadsheet->disconnectWorksheets();
+  exit;
+}
+
+// ------------------------------------
 // COUNT FILTERED ACTIVITY RECORDS
 // ------------------------------------
 
@@ -435,6 +566,19 @@ $activityStmt->close();
 
             <a href="activity-log.php" class="secondary-button">
               <i class="fa-solid fa-rotate-left"></i> Clear
+            </a>
+
+            <a
+              href="?<?php echo htmlspecialchars(
+                        http_build_query(array_merge($_GET, ["export" => "excel"])),
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>"
+              class="secondary-button">
+
+              <i class="fa-solid fa-file-excel"></i>
+              Export to Excel
+
             </a>
           </div>
 
