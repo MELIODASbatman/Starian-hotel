@@ -3733,6 +3733,225 @@ a {
   margin-bottom: 14px;
 }
 
+/* Kitchen Stock Audit */
+.audit-page > .panel + .panel {
+  margin-top: 16px;
+}
+
+.audit-page .panel-heading h2 i {
+  margin-right: 7px;
+  color: #1687e8;
+}
+
+.audit-page .filter-form {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(130px, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+.audit-page .filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.audit-page .primary-button,
+.audit-page .secondary-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.audit-page .primary-button {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(7, 55, 90, 0.14);
+}
+
+.audit-page .primary-button:hover {
+  border-color: var(--navy-deep);
+  background: var(--navy-deep);
+  transform: translateY(-1px);
+}
+
+.audit-page .secondary-button {
+  border-color: #c8dbea;
+  background: #fff;
+  color: #4a7294;
+}
+
+.audit-page .secondary-button:hover {
+  border-color: #9fc5e4;
+  background: #eef8ff;
+  transform: translateY(-1px);
+}
+
+.audit-page .primary-button:focus-visible,
+.audit-page .secondary-button:focus-visible {
+  outline: 3px solid rgba(22, 135, 232, 0.28);
+  outline-offset: 2px;
+}
+
+.audit-page .table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e1edf7;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.audit-page .audit-table {
+  min-width: 760px;
+}
+
+.audit-page .audit-table th {
+  border-bottom: 1px solid #dfeaf4;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+
+.audit-page .audit-table td {
+  vertical-align: top;
+  white-space: normal;
+}
+
+.audit-page .audit-table td strong,
+.audit-page .audit-table td small {
+  display: block;
+}
+
+.audit-page .audit-table td small {
+  margin-top: 4px;
+  color: #7895ac;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.audit-page .status-badge {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.audit-page .status-badge.confirmed {
+  background: #dcf6e9;
+  color: #13784f;
+}
+
+.audit-page .status-badge.cancelled {
+  background: #ffe7e7;
+  color: #b93d3d;
+}
+
+.audit-page .status-badge.pending {
+  background: #fff1cf;
+  color: #926600;
+}
+
+/* Kitchen Stock Audit Badges */
+.audit-added {
+  border: 1px solid #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.audit-deducted {
+  border: 1px solid #fdba74;
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.audit-large-deduction {
+  border: 1px solid #fca5a5;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+.audit-edited {
+  border: 1px solid #d8b4fe;
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.audit-table .status-badge i {
+  margin-right: 5px;
+}
+
+.audit-page .audit-table td[colspan="5"] {
+  height: 140px;
+  text-align: center;
+  color: #7895ac;
+  font-weight: 700;
+}
+
+@media (max-width: 1180px) {
+  .audit-page .filter-form {
+    grid-template-columns: repeat(3, minmax(170px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .audit-page .filter-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audit-page .filter-actions {
+    justify-content: stretch;
+  }
+
+  .audit-page .filter-actions .primary-button,
+  .audit-page .filter-actions .secondary-button {
+    flex: 1 1 150px;
+  }
+
+  .audit-page .panel-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 460px) {
+  .audit-page .filter-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit-page .filter-actions .primary-button,
+  .audit-page .filter-actions .secondary-button {
+    width: 100%;
+  }
+
+  .audit-page .panel-heading {
+    flex-direction: column;
+  }
+
+  .audit-page .audit-table {
+    min-width: 680px;
+  }
+}
+
 .staff-reply-section .button-primary {
   align-self: flex-end;
   min-height: 40px;

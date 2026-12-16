@@ -285,6 +285,230 @@ if (isset($_GET["export"]) && $_GET["export"] === "excel") {
 }
 
 // ------------------------------------
+// EXPORT ACTIVITY HISTORY TO PDF
+// ------------------------------------
+
+if (isset($_GET["export"]) && $_GET["export"] === "pdf") {
+
+  require_once __DIR__ . "/../vendor/autoload.php";
+
+  // Prepare the filtered activity query
+  $pdfStmt = $conn->prepare($activityQuery);
+
+  if (!$pdfStmt) {
+    error_log("PDF export preparation failed: " . $conn->error);
+    die("Unable to export activity history.");
+  }
+
+  // Bind existing filter parameters
+  $pdfParams = [$bindTypes];
+
+  foreach ($bindValues as $key => $value) {
+    $pdfParams[] = &$bindValues[$key];
+  }
+
+  call_user_func_array(
+    [$pdfStmt, "bind_param"],
+    $pdfParams
+  );
+
+  if (!$pdfStmt->execute()) {
+    error_log("PDF export failed: " . $pdfStmt->error);
+    die("Unable to export activity history.");
+  }
+
+  $pdfResult = $pdfStmt->get_result();
+
+  // Begin PDF HTML
+  $html = '
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+
+        <style>
+            body {
+                font-family: DejaVu Sans, sans-serif;
+                font-size: 9px;
+                color: #263247;
+            }
+
+            .header {
+                text-align: center;
+                border-bottom: 3px solid #f28c28;
+                padding-bottom: 12px;
+                margin-bottom: 20px;
+            }
+
+            .header h1 {
+                color: #172b4d;
+                font-size: 22px;
+                margin-bottom: 5px;
+            }
+
+            .header p {
+                margin: 3px;
+                color: #666;
+            }
+
+            .report-info {
+                margin-bottom: 15px;
+                line-height: 1.7;
+            }
+
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+
+            th {
+                background: #172b4d;
+                color: white;
+                padding: 7px 4px;
+                font-size: 8px;
+            }
+
+            td {
+                border: 1px solid #ddd;
+                padding: 6px 4px;
+                font-size: 8px;
+            }
+
+            tr:nth-child(even) {
+                background: #f5f7fa;
+            }
+
+            .footer {
+                margin-top: 20px;
+                text-align: center;
+                color: #777;
+                font-size: 8px;
+            }
+        </style>
+    </head>
+
+    <body>
+
+        <div class="header">
+            <h1>STARIAN HOTEL</h1>
+            <p>Kitchen Activity History Report</p>
+            <p>Relax • Dine • Enjoy</p>
+        </div>
+
+        <div class="report-info">
+            <strong>Generated:</strong> ' . date("d M Y, h:i A") . '<br>
+            <strong>Activity Type:</strong> ' . htmlspecialchars($activityType) . '<br>
+            <strong>Ingredient Search:</strong> ' . htmlspecialchars($search ?: "All Ingredients") . '<br>
+            <strong>Date From:</strong> ' . htmlspecialchars($dateFrom ?: "Any") . '<br>
+            <strong>Date To:</strong> ' . htmlspecialchars($dateTo ?: "Any") . '
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Ingredient</th>
+                    <th>Activity</th>
+                    <th>Quantity</th>
+                    <th>Unit</th>
+                    <th>Previous Qty</th>
+                    <th>New Qty</th>
+                    <th>Field</th>
+                    <th>Previous Value</th>
+                    <th>New Value</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+
+            <tbody>
+    ';
+
+  while ($activity = $pdfResult->fetch_assoc()) {
+
+    $isMovement = $activity["activity_type"] === "stock_movement";
+
+    $activityName = $isMovement
+      ? ($activity["transaction_type"] === "stock_in"
+        ? "Stock Added"
+        : "Stock Deducted")
+      : "Ingredient Updated";
+
+    $rowData = [
+      $activity["created_at"],
+      $activity["ingredient_name"],
+      $activityName,
+      $isMovement ? $activity["quantity"] : "",
+      $activity["unit"],
+      $isMovement ? $activity["previous_quantity"] : "",
+      $isMovement ? $activity["new_quantity"] : "",
+      $activity["field_name"] ?? "",
+      $activity["old_value"] ?? "",
+      $activity["new_value"] ?? "",
+      $activity["reason"] ?? ""
+    ];
+
+    $html .= "<tr>";
+
+    foreach ($rowData as $value) {
+      $html .= "<td>" .
+        htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8") .
+        "</td>";
+    }
+
+    $html .= "</tr>";
+  }
+
+  $html .= '
+            </tbody>
+        </table>
+
+        <div class="footer">
+            Starian Hotel | Kitchen Management System
+        </div>
+
+    </body>
+    </html>
+    ';
+
+  $pdfStmt->close();
+
+  // Generate PDF
+  $options = new \Dompdf\Options();
+  $options->set("isRemoteEnabled", false);
+
+  $dompdf = new \Dompdf\Dompdf($options);
+
+  $dompdf->loadHtml($html);
+  $dompdf->setPaper("A4", "landscape");
+  $dompdf->render();
+
+  // Add page numbers
+  $canvas = $dompdf->getCanvas();
+
+  $canvas->page_text(
+    750,
+    570,
+    "Page {PAGE_NUM} of {PAGE_COUNT}",
+    null,
+    8,
+    [0.3, 0.3, 0.3]
+  );
+
+  // Download PDF
+  $filename = "Kitchen_Activity_History_" . date("Y-m-d") . ".pdf";
+
+  if (ob_get_length()) {
+    ob_end_clean();
+  }
+
+  $dompdf->stream($filename, [
+    "Attachment" => true
+  ]);
+
+  exit;
+}
+
+// ------------------------------------
 // COUNT FILTERED ACTIVITY RECORDS
 // ------------------------------------
 
@@ -578,6 +802,19 @@ $activityStmt->close();
 
               <i class="fa-solid fa-file-excel"></i>
               Export to Excel
+
+            </a>
+
+            <a
+              href="?<?php echo htmlspecialchars(
+                        http_build_query(array_merge($_GET, ["export" => "pdf"])),
+                        ENT_QUOTES,
+                        "UTF-8"
+                      ); ?>"
+              class="secondary-button">
+
+              <i class="fa-solid fa-file-pdf"></i>
+              Export to PDF
 
             </a>
           </div>

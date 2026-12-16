@@ -136,7 +136,12 @@ if ($sql) {
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
-        <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
+                <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>
       </nav>
       <p class="sidebar-motto">Better Service<span>Better Stays</span></p>
@@ -310,16 +315,16 @@ if ($sql) {
 
                       <strong>
                         Booking #<?= htmlspecialchars($booking["id"]) ?>
-                        — <?= htmlspecialchars(ucfirst($status)) ?>
+                        â€” <?= htmlspecialchars(ucfirst($status)) ?>
                       </strong>
 
                       <small>
                         <?= htmlspecialchars($booking["fullname"]) ?>
-                        ·
+                        Â·
                         <?= htmlspecialchars($booking["room_name"]) ?>
-                        · Check-in:
+                        Â· Check-in:
                         <?= date("d M Y", strtotime($booking["check_in"])) ?>
-                        ·
+                        Â·
                         <?= date("d M Y", strtotime($booking["created_at"])) ?>
                       </small>
 

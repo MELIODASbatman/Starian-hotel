@@ -295,7 +295,12 @@ $itemsResult = $itemsStmt->get_result();
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
 
-        <a href="reports.php">
+                <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php">
           <i class="fa-solid fa-chart-column"></i>Reports
         </a>
         <a href="contact-messages.php">

@@ -72,7 +72,12 @@ while ($row = $result->fetch_assoc()) {
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
-        <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
+                <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a class="active" href="contact-messages.php" aria-current="page">
           <i class="fa-regular fa-envelope"></i>Contact Messages
         </a>

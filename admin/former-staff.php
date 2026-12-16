@@ -106,7 +106,12 @@ foreach ($formerStaff as $staff) {
         <a class="active" href="former-staff.php">
           <i class="fa-solid fa-user-clock"></i>Former Staff
         </a>
-        <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
+                <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>
       </nav>
 

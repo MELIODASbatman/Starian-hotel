@@ -69,7 +69,12 @@ $stmt->close();
       <nav class="side-nav" aria-label="Admin navigation">
         <a href="index.php"><i class="fa-solid fa-house"></i>Dashboard</a><a href="rooms.php"><i class="fa-solid fa-bed"></i>Rooms</a><a href="menu-orders.php"><i class="fa-solid fa-utensils"></i>Menu / Orders</a><a href="bookings.php"><i class="fa-regular fa-calendar-check"></i>Bookings</a><a class="active" href="customers.php" aria-current="page"><i class="fa-solid fa-users"></i>Customers</a><a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
-        <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a><a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a><a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>
+        <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>        <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a><a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>
       </nav>
       <p class="sidebar-motto">Better Service<span>Better Stays</span></p>
     </aside>

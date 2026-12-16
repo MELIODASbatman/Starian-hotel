@@ -141,7 +141,12 @@ $replyStmt->close();
           <i class="fa-solid fa-user-clock"></i>Former Staff
         </a>
 
-        <a href="reports.php">
+                <a href="kitchen-stock-audit.php">
+          <i class="fa-solid fa-clipboard-check"></i>
+          Kitchen Stock Audit
+        </a>
+
+<a href="reports.php">
           <i class="fa-solid fa-chart-column"></i>Reports
         </a>
 
