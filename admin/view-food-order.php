@@ -299,6 +299,10 @@ $itemsResult = $itemsStmt->get_result();
           <i class="fa-solid fa-clipboard-check"></i>
           Kitchen Stock Audit
         </a>
+                <a href="kitchen-stock-investigations.php">
+                  <i class="fa-solid fa-shield-halved"></i>
+                  Stock Investigations
+                </a>
 
 <a href="reports.php">
           <i class="fa-solid fa-chart-column"></i>Reports

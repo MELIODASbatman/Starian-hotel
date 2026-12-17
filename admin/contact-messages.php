@@ -76,6 +76,10 @@ while ($row = $result->fetch_assoc()) {
           <i class="fa-solid fa-clipboard-check"></i>
           Kitchen Stock Audit
         </a>
+                <a href="kitchen-stock-investigations.php">
+                  <i class="fa-solid fa-shield-halved"></i>
+                  Stock Investigations
+                </a>
 
 <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a class="active" href="contact-messages.php" aria-current="page">

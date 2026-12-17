@@ -581,6 +581,143 @@ if ($frequentDeductionStmt) {
 }
 
 // ------------------------------------
+// SAVE DETECTED ALERTS FOR INVESTIGATION
+// ------------------------------------
+
+$investigationInsertStmt = $conn->prepare("
+    INSERT INTO kitchen_stock_audit_investigations
+    (
+        alert_key,
+        alert_type,
+        alert_description
+    )
+    VALUES (?, ?, ?)
+
+    ON DUPLICATE KEY UPDATE
+        alert_type = VALUES(alert_type),
+        alert_description = VALUES(alert_description)
+");
+
+if ($investigationInsertStmt) {
+
+  $saveAuditAlert = function ($key, $type, $description) use ($investigationInsertStmt) {
+
+    $investigationInsertStmt->bind_param(
+      "sss",
+      $key,
+      $type,
+      $description
+    );
+
+    $investigationInsertStmt->execute();
+  };
+
+  // 1. Repeated large deductions
+  foreach ($repeatedLargeDeductions as $alert) {
+
+    $key = "repeated_large:"
+      . ($alert["chef_id"] ?? "unknown")
+      . ":"
+      . $alert["activity_date"];
+
+    $description = ($alert["staff_name"] ?? "Unknown Staff")
+      . " recorded "
+      . $alert["deduction_count"]
+      . " large deductions on "
+      . $alert["activity_date"]
+      . ", totalling "
+      . number_format((float)$alert["total_deducted"], 2)
+      . " units.";
+
+    $saveAuditAlert(
+      $key,
+      "Repeated Large Deductions",
+      $description
+    );
+  }
+
+  // 2. Repeated ingredient deductions
+  foreach ($repeatedIngredientAlerts as $alert) {
+
+    $ingredientHash = hash(
+      "sha256",
+      $alert["ingredient_name"]
+        . "|"
+        . $alert["activity_date"]
+        . "|"
+        . $alert["activity_hour"]
+    );
+
+    $key = "repeated_ingredient:"
+      . ($alert["chef_id"] ?? "unknown")
+      . ":"
+      . $ingredientHash;
+
+    $description = ($alert["staff_name"] ?? "Unknown Staff")
+      . " deducted "
+      . $alert["ingredient_name"]
+      . " "
+      . $alert["deduction_count"]
+      . " times within one hour on "
+      . $alert["activity_date"]
+      . ".";
+
+    $saveAuditAlert(
+      $key,
+      "Repeated Ingredient Deductions",
+      $description
+    );
+  }
+
+  // 3. Deductions without reasons
+  foreach ($missingReasonAlerts as $alert) {
+
+    $key = "missing_reason:" . $alert["id"];
+
+    $description = ($alert["staff_name"] ?? "Unknown Staff")
+      . " deducted "
+      . $alert["quantity"]
+      . " "
+      . $alert["unit"]
+      . " of "
+      . $alert["ingredient_name"]
+      . " without recording a reason.";
+
+    $saveAuditAlert(
+      $key,
+      "Missing Deduction Reason",
+      $description
+    );
+  }
+
+  // 4. Frequent daily deductions
+  foreach ($frequentDeductionAlerts as $alert) {
+
+    $key = "frequent_deductions:"
+      . ($alert["chef_id"] ?? "unknown")
+      . ":"
+      . $alert["activity_date"];
+
+    $description = ($alert["staff_name"] ?? "Unknown Staff")
+      . " recorded "
+      . $alert["deduction_count"]
+      . " stock deductions on "
+      . $alert["activity_date"]
+      . ", totalling "
+      . number_format((float)$alert["total_deducted"], 2)
+      . " units.";
+
+    $saveAuditAlert(
+      $key,
+      "Frequent Daily Deductions",
+      $description
+    );
+  }
+
+  $investigationInsertStmt->close();
+}
+
+// ------------------------------------
 // AUDIT ALERT SUMMARY
 // ------------------------------------
 
@@ -1374,6 +1511,10 @@ if (isset($_GET["export"]) && $_GET["export"] === "pdf") {
 
         <a href="kitchen-stock-audit.php" class="active" aria-current="page">
           <i class="fa-solid fa-clipboard-check"></i>Kitchen Stock Audit
+        </a>
+        <a href="kitchen-stock-investigations.php">
+          <i class="fa-solid fa-shield-halved"></i>
+          Stock Investigations
         </a>
 
         <a href="reports.php">
