@@ -4457,6 +4457,77 @@ a {
   color: var(--blue);
 }
 
+.stock-investigations-page .audit-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.stock-investigations-page .audit-filters .form-group {
+  width: 100%;
+  gap: 7px;
+}
+
+.stock-investigations-page .audit-filters .form-group label {
+  color: #174b79;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.stock-investigations-page .audit-filters .form-group > input,
+.stock-investigations-page .audit-filters .form-group > select {
+  height: 42px;
+  min-height: 42px;
+  border-color: #cddcf0;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #174b79;
+  font-size: 11px;
+  box-shadow: 0 1px 2px rgba(27, 86, 132, 0.02);
+}
+
+.stock-investigations-page .audit-filters .form-group > input::placeholder {
+  color: #98adc1;
+}
+
+.stock-investigations-page .audit-filters .form-group > input:hover,
+.stock-investigations-page .audit-filters .form-group > select:hover {
+  border-color: #a9c6de;
+}
+
+.stock-investigations-page .audit-filters .filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1px;
+  padding: 0;
+}
+
+.stock-investigations-page .audit-filters .filter-actions .btn {
+  min-width: 118px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.stock-investigations-page .audit-filters .filter-actions .btn.btn-primary {
+  border-color: #07375a;
+  background: #07375a;
+  color: #fff;
+}
+
+.stock-investigations-page .audit-filters .filter-actions .btn:not(.btn-primary) {
+  min-width: 82px;
+  border-color: #07375a;
+  background: #07375a;
+  color: #fff;
+}
+
 .investigations-overview .table-responsive,
 .investigation-history .table-responsive {
   width: 100%;

@@ -6,8 +6,52 @@ require_once __DIR__ . "/includes/auth.php";
 // Connect to the Starian Hotel database
 require_once __DIR__ . "/../php/db.php";
 
+// INVESTIGATION FILTERS
+
+$staffSearch = trim($_GET["staff"] ?? "");
+
+$alertType = trim($_GET["alert_type"] ?? "");
+
+$statusFilter = $_GET["status"] ?? "all";
+
+$allowedStatuses = [
+  "all",
+  "open",
+  "under_review",
+  "resolved"
+];
+
+if (!in_array($statusFilter, $allowedStatuses, true)) {
+  $statusFilter = "all";
+}
+
+$dateFrom = $_GET["date_from"] ?? "";
+$dateTo = $_GET["date_to"] ?? "";
+
+// Validate dates
+if (
+  $dateFrom !== "" &&
+  (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) ||
+    !strtotime($dateFrom))
+) {
+  $dateFrom = "";
+}
+
+if (
+  $dateTo !== "" &&
+  (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) ||
+    !strtotime($dateTo))
+) {
+  $dateTo = "";
+}
+
+if ($dateFrom !== "" && $dateTo !== "" && $dateFrom > $dateTo) {
+  $dateFrom = "";
+  $dateTo = "";
+}
+
 // ------------------------------------
-// FETCH INVESTIGATION RECORDS
+// FETCH FILTERED INVESTIGATION RECORDS
 // ------------------------------------
 
 $investigations = [];
@@ -18,13 +62,63 @@ $investigationQuery = "
         creator.fullname AS created_by_name,
         investigator.fullname AS investigated_by_name
     FROM kitchen_stock_audit_investigations i
+    LEFT JOIN users creator ON i.created_by = creator.id
+    LEFT JOIN users investigator ON i.investigated_by = investigator.id
+    WHERE 1=1
+";
 
-    LEFT JOIN users creator
-        ON i.created_by = creator.id
+$filterTypes = "";
+$filterValues = [];
 
-    LEFT JOIN users investigator
-        ON i.investigated_by = investigator.id
+// Search by staff member
+if ($staffSearch !== "") {
+  $investigationQuery .= "
+        AND (
+            creator.fullname LIKE ?
+            OR investigator.fullname LIKE ?
+        )
+    ";
 
+  $searchValue = "%" . $staffSearch . "%";
+
+  $filterTypes .= "ss";
+  $filterValues[] = $searchValue;
+  $filterValues[] = $searchValue;
+}
+
+// Filter by alert type
+if ($alertType !== "") {
+  $investigationQuery .= " AND i.alert_type = ?";
+
+  $filterTypes .= "s";
+  $filterValues[] = $alertType;
+}
+
+// Filter by status
+if ($statusFilter !== "all") {
+  $investigationQuery .= " AND i.status = ?";
+
+  $filterTypes .= "s";
+  $filterValues[] = $statusFilter;
+}
+
+// Filter by start date
+if ($dateFrom !== "") {
+  $investigationQuery .= " AND DATE(i.created_at) >= ?";
+
+  $filterTypes .= "s";
+  $filterValues[] = $dateFrom;
+}
+
+// Filter by end date
+if ($dateTo !== "") {
+  $investigationQuery .= " AND DATE(i.created_at) <= ?";
+
+  $filterTypes .= "s";
+  $filterValues[] = $dateTo;
+}
+
+$investigationQuery .= "
     ORDER BY
         CASE
             WHEN i.status = 'open' THEN 1
@@ -34,13 +128,26 @@ $investigationQuery = "
         i.created_at DESC
 ";
 
-$investigationResult = $conn->query($investigationQuery);
+$investigationStmt = $conn->prepare($investigationQuery);
 
-if ($investigationResult) {
+if ($investigationStmt) {
+
+  if (!empty($filterValues)) {
+    $investigationStmt->bind_param(
+      $filterTypes,
+      ...$filterValues
+    );
+  }
+
+  $investigationStmt->execute();
+
+  $investigationResult = $investigationStmt->get_result();
 
   while ($row = $investigationResult->fetch_assoc()) {
     $investigations[] = $row;
   }
+
+  $investigationStmt->close();
 }
 
 // ------------------------------------
@@ -166,6 +273,110 @@ foreach ($investigations as $investigation) {
           </h2>
 
         </div>
+
+        <!-- INVESTIGATION FILTERS -->
+
+        <form method="GET" class="audit-filters">
+
+          <div class="form-group">
+            <label for="staff">Staff Member</label>
+
+            <input
+              type="text"
+              name="staff"
+              id="staff"
+              placeholder="Search staff name..."
+              value="<?php echo htmlspecialchars($staffSearch); ?>">
+          </div>
+
+          <div class="form-group">
+            <label for="alert_type">Alert Type</label>
+
+            <select name="alert_type" id="alert_type">
+
+              <option value="">All Alert Types</option>
+
+              <?php
+              $alertTypes = [
+                "Repeated Large Deductions",
+                "Repeated Ingredient Deductions",
+                "Missing Deduction Reason",
+                "Frequent Daily Deductions"
+              ];
+              ?>
+
+              <?php foreach ($alertTypes as $type): ?>
+
+                <option
+                  value="<?php echo htmlspecialchars($type); ?>"
+                  <?php echo $alertType === $type ? "selected" : ""; ?>>
+                  <?php echo htmlspecialchars($type); ?>
+                </option>
+
+              <?php endforeach; ?>
+
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="status">Investigation Status</label>
+
+            <select name="status" id="status">
+
+              <option value="all" <?php echo $statusFilter === "all" ? "selected" : ""; ?>>
+                All Statuses
+              </option>
+
+              <option value="open" <?php echo $statusFilter === "open" ? "selected" : ""; ?>>
+                Open
+              </option>
+
+              <option value="under_review" <?php echo $statusFilter === "under_review" ? "selected" : ""; ?>>
+                Under Review
+              </option>
+
+              <option value="resolved" <?php echo $statusFilter === "resolved" ? "selected" : ""; ?>>
+                Resolved
+              </option>
+
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="date_from">Date From</label>
+
+            <input
+              type="date"
+              name="date_from"
+              id="date_from"
+              value="<?php echo htmlspecialchars($dateFrom); ?>">
+          </div>
+
+          <div class="form-group">
+            <label for="date_to">Date To</label>
+
+            <input
+              type="date"
+              name="date_to"
+              id="date_to"
+              value="<?php echo htmlspecialchars($dateTo); ?>">
+          </div>
+
+          <div class="filter-actions">
+
+            <button type="submit" class="btn btn-primary">
+              <i class="fa-solid fa-filter"></i>
+              Apply Filters
+            </button>
+
+            <a href="kitchen-stock-investigations.php" class="btn">
+              <i class="fa-solid fa-rotate-left"></i>
+              Reset
+            </a>
+
+          </div>
+
+        </form>
 
         <?php if (!empty($investigations)): ?>
 
