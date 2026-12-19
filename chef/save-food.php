@@ -10,12 +10,14 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 // Verify the CSRF token
+$submittedToken = $_POST["csrf_token"] ?? "";
+$sessionToken = $_SESSION["chef_csrf_token"] ?? "";
+
 if (
-  !isset($_POST["csrf_token"]) ||
-  !hash_equals(
-    $_SESSION["chef_csrf_token"] ?? "",
-    $_POST["csrf_token"]
-  )
+  !is_string($submittedToken) ||
+  !is_string($sessionToken) ||
+  $sessionToken === "" ||
+  !hash_equals($sessionToken, $submittedToken)
 ) {
   exit("Invalid security token. Please return and try again.");
 }
@@ -23,19 +25,47 @@ if (
 // Load food categories
 $categories = require __DIR__ . "/../php/menu_categories.php";
 
-// Collect form data
-$foodName = trim($_POST["food_name"] ?? "");
-$description = trim($_POST["description"] ?? "");
-$category = trim($_POST["category"] ?? "");
+// Collect and validate submitted data types
+$foodName = $_POST["food_name"] ?? "";
+$description = $_POST["description"] ?? "";
+$category = $_POST["category"] ?? "";
 $price = $_POST["price"] ?? "";
 $isAvailable = $_POST["is_available"] ?? "";
+
+if (
+  !is_string($foodName) ||
+  !is_string($description) ||
+  !is_string($category) ||
+  !is_string($price) ||
+  !is_string($isAvailable)
+) {
+  exit("Invalid form data. Please try again.");
+}
+
+// Remove unnecessary surrounding whitespace
+$foodName = trim($foodName);
+$description = trim($description);
+$category = trim($category);
+$price = trim($price);
+$isAvailable = trim($isAvailable);
+
+// Validate food name length
+if (mb_strlen($foodName, "UTF-8") > 150) {
+  exit("Food name must not exceed 150 characters.");
+}
+
+// Validate food description length
+if (strlen($description) > 60000) {
+  exit("Food description is too long.");
+}
 
 // Validate required fields
 if (
   $foodName === "" ||
   $description === "" ||
   !in_array($category, $categories, true) ||
-  !is_numeric($price) ||
+  !is_string($price) ||
+  !preg_match('/^\d{1,8}(\.\d{1,2})?$/', $price) ||
   (float) $price <= 0 ||
   !in_array($isAvailable, ["0", "1"], true)
 ) {
@@ -50,6 +80,11 @@ if (
   exit("Please upload a valid food image.");
 }
 
+// Confirm the uploaded file is a genuine HTTP upload
+if (!is_uploaded_file($_FILES["image"]["tmp_name"])) {
+  exit("Invalid image upload.");
+}
+
 // Maximum image size: 5 MB
 if ($_FILES["image"]["size"] > 5 * 1024 * 1024) {
   exit("Image size must not exceed 5 MB.");
@@ -60,6 +95,14 @@ $imageInfo = getimagesize($_FILES["image"]["tmp_name"]);
 
 if ($imageInfo === false) {
   exit("The uploaded file is not a valid image.");
+}
+
+// Limit image dimensions
+$imageWidth = $imageInfo[0];
+$imageHeight = $imageInfo[1];
+
+if ($imageWidth > 6000 || $imageHeight > 6000) {
+  exit("Image dimensions must not exceed 6000 × 6000 pixels.");
 }
 
 $allowedImages = [
@@ -84,9 +127,15 @@ $imageDirectory = __DIR__ . "/../img/";
 
 $imageDestination = $imageDirectory . $imageFilename;
 
+// Confirm the image directory exists and is writable
+if (!is_dir($imageDirectory) || !is_writable($imageDirectory)) {
+  exit("The food image directory is unavailable. Please contact the administrator.");
+}
+
 if (!move_uploaded_file($_FILES["image"]["tmp_name"], $imageDestination)) {
   exit("Unable to upload the food image.");
 }
+
 
 // Store the image path in the database
 $imagePath = "img/" . $imageFilename;
@@ -119,52 +168,50 @@ $stmt->bind_param(
 
 if ($stmt->execute()) {
 
-    // Get the ID of the newly added food item
-    $newFoodId = $conn->insert_id;
+  // Get the ID of the newly added food item
+  $newFoodId = $conn->insert_id;
 
-    $stmt->close();
+  $stmt->close();
 
-    // Notify the administrator about the new menu item
-    $notificationTitle = "New menu item added";
-    $notificationMessage = $foodName . " was added to the food menu.";
-    $notificationType = "menu_added";
+  // Notify the administrator about the new menu item
+  $notificationTitle = "New menu item added";
+  $notificationMessage = $foodName . " was added to the food menu.";
+  $notificationType = "menu_added";
 
-    $notificationStmt = $conn->prepare("
+  $notificationStmt = $conn->prepare("
         INSERT INTO admin_notifications
         (title, message, notification_type, related_id)
         VALUES (?, ?, ?, ?)
     ");
 
-    if ($notificationStmt) {
+  if ($notificationStmt) {
 
-        $notificationStmt->bind_param(
-            "sssi",
-            $notificationTitle,
-            $notificationMessage,
-            $notificationType,
-            $newFoodId
-        );
+    $notificationStmt->bind_param(
+      "sssi",
+      $notificationTitle,
+      $notificationMessage,
+      $notificationType,
+      $newFoodId
+    );
 
-        if (!$notificationStmt->execute()) {
-            error_log("Menu notification error: " . $notificationStmt->error);
-        }
-
-        $notificationStmt->close();
-
-    } else {
-        error_log("Unable to prepare menu notification: " . $conn->error);
+    if (!$notificationStmt->execute()) {
+      error_log("Menu notification error: " . $notificationStmt->error);
     }
 
-    // Redirect back to the menu
-    header("Location: menu.php?success=added");
-    exit;
+    $notificationStmt->close();
+  } else {
+    error_log("Unable to prepare menu notification: " . $conn->error);
+  }
 
+  // Redirect back to the menu
+  header("Location: menu.php?success=added");
+  exit;
 } else {
 
-    // Remove uploaded image if database insertion fails
-    unlink($imageDestination);
+  // Remove uploaded image if database insertion fails
+  unlink($imageDestination);
 
-    $stmt->close();
+  $stmt->close();
 
-    exit("Unable to save the food item.");
+  exit("Unable to save the food item.");
 }
