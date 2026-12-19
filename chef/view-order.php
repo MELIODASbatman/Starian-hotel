@@ -70,6 +70,11 @@ $orderStmt = $conn->prepare("
     LEFT JOIN users u
         ON fo.user_id = u.id
     WHERE fo.id = ?
+    AND fo.order_status IN ('confirmed', 'preparing', 'ready')
+    AND (
+        fo.payment_status = 'paid'
+        OR fo.payment_method = 'pay_at_hotel'
+    )
 ");
 
 if (!$orderStmt) {

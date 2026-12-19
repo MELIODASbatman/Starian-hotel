@@ -25,6 +25,55 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     die("Invalid request. Please refresh the page and try again.");
   }
 
+  // Preserve filters when returning after an order update
+  $redirectSearch = trim($_POST["search"] ?? "");
+
+  $redirectDateFrom = trim($_POST["date_from"] ?? "");
+  $redirectDateTo = trim($_POST["date_to"] ?? "");
+
+  $redirectStatus = $_POST["status"] ?? "all";
+
+  // Validate the start date
+  if ($redirectDateFrom !== "") {
+    $date = DateTime::createFromFormat("!Y-m-d", $redirectDateFrom);
+    $errors = DateTime::getLastErrors();
+
+    if (
+      !$date ||
+      ($errors !== false && ($errors["warning_count"] > 0 || $errors["error_count"] > 0)) ||
+      $date->format("Y-m-d") !== $redirectDateFrom
+    ) {
+      $redirectDateFrom = "";
+    }
+  }
+
+  // Validate the end date
+  if ($redirectDateTo !== "") {
+    $date = DateTime::createFromFormat("!Y-m-d", $redirectDateTo);
+    $errors = DateTime::getLastErrors();
+
+    if (
+      !$date ||
+      ($errors !== false && ($errors["warning_count"] > 0 || $errors["error_count"] > 0)) ||
+      $date->format("Y-m-d") !== $redirectDateTo
+    ) {
+      $redirectDateTo = "";
+    }
+  }
+
+  // Allow only recognized order statuses
+  if (!in_array($redirectStatus, ["all", "confirmed", "preparing", "ready"], true)) {
+    $redirectStatus = "all";
+  }
+
+  // Build the safe redirect query
+  $redirectFilterQuery = http_build_query([
+    "search" => $redirectSearch,
+    "date_from" => $redirectDateFrom,
+    "date_to" => $redirectDateTo,
+    "status" => $redirectStatus
+  ]);
+
   $orderId = filter_var(
     $_POST["order_id"] ?? "",
     FILTER_VALIDATE_INT
@@ -121,7 +170,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, "delivered");
 
     header(
-      "Location: orders.php?delivery_updated=1" .
+      "Location: orders.php?delivery_updated=1&" .
+        $redirectFilterQuery .
         ($customerEmailSent ? "" : "&customer_email_failed=1")
     );
     exit;
@@ -168,7 +218,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, $newStatus);
 
     header(
-      "Location: orders.php?updated=1" .
+      "Location: orders.php?updated=1&" .
+        $redirectFilterQuery .
         ($customerEmailSent ? "" : "&customer_email_failed=1")
     );
     exit;
@@ -177,6 +228,71 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   $updateStmt->close();
 
   die("The order could not be updated. Please refresh the page.");
+}
+
+// Get the order search keyword
+$searchTerm = trim($_GET["search"] ?? "");
+
+// Get the selected date filters
+$dateFrom = $_GET["date_from"] ?? "";
+$dateTo = $_GET["date_to"] ?? "";
+
+// Validate the start date
+if ($dateFrom !== "") {
+  $date = DateTime::createFromFormat("!Y-m-d", $dateFrom);
+  $errors = DateTime::getLastErrors();
+
+  if (
+    !$date ||
+    ($errors !== false && ($errors["warning_count"] > 0 || $errors["error_count"] > 0)) ||
+    $date->format("Y-m-d") !== $dateFrom
+  ) {
+    $dateFrom = "";
+  }
+}
+
+// Validate the end date
+if ($dateTo !== "") {
+  $date = DateTime::createFromFormat("!Y-m-d", $dateTo);
+  $errors = DateTime::getLastErrors();
+
+  if (
+    !$date ||
+    ($errors !== false && ($errors["warning_count"] > 0 || $errors["error_count"] > 0)) ||
+    $date->format("Y-m-d") !== $dateTo
+  ) {
+    $dateTo = "";
+  }
+}
+
+// Build a safe search condition
+$searchCondition = "";
+
+if ($searchTerm !== "") {
+
+  $searchValue = "%" . $conn->real_escape_string($searchTerm) . "%";
+
+  $searchCondition = "
+    AND (
+      CAST(fo.id AS CHAR) LIKE '$searchValue'
+      OR u.fullname LIKE '$searchValue'
+    )
+  ";
+}
+
+// Build the date filtering condition
+$dateCondition = "";
+
+if ($dateFrom !== "") {
+  $dateCondition .= "
+    AND fo.created_at >= '" . $conn->real_escape_string($dateFrom) . " 00:00:00'
+  ";
+}
+
+if ($dateTo !== "") {
+  $dateCondition .= "
+    AND fo.created_at <= '" . $conn->real_escape_string($dateTo) . " 23:59:59'
+  ";
 }
 
 // Get the selected order status filter
@@ -196,6 +312,13 @@ if ($statusFilter !== "all") {
   $statusCondition = " AND fo.order_status = '" .
     $conn->real_escape_string($statusFilter) . "'";
 }
+
+// Preserve search and date filters when changing order status
+$filterQuery = http_build_query([
+  "search" => $searchTerm,
+  "date_from" => $dateFrom,
+  "date_to" => $dateTo
+]);
 
 // Fetch confirmed, preparing and ready orders
 $ordersResult = $conn->query("
@@ -218,6 +341,8 @@ $ordersResult = $conn->query("
         OR fo.payment_method = 'pay_at_hotel'
       )
       $statusCondition
+      $searchCondition
+      $dateCondition
     GROUP BY
         fo.id,
         fo.total_amount,
@@ -243,7 +368,6 @@ $summaryResult = $conn->query("
         fo.payment_status = 'paid'
         OR fo.payment_method = 'pay_at_hotel'
     )
-      $statusCondition
 ");
 
 if (!$summaryResult) {
@@ -292,7 +416,7 @@ if (!$itemsStmt) {
   <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="css/chef.css?v=20261206-customer-status-email" />
+  <link rel="stylesheet" href="css/chef.css?v=<?php echo filemtime(__DIR__ . "/css/chef.css"); ?>" />
 </head>
 
 <body>
@@ -403,24 +527,68 @@ if (!$itemsStmt) {
         </article>
       </section>
 
+      <form method="GET" action="orders.php" class="order-search-form">
+
+        <input
+          type="text"
+          name="search"
+          placeholder="Search order number or customer name..."
+          value="<?php echo htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8'); ?>">
+
+        <label>
+          <span>From</span>
+          <input
+            type="date"
+            name="date_from"
+            value="<?php echo htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8'); ?>">
+        </label>
+
+        <label>
+          <span>To</span>
+          <input
+            type="date"
+            name="date_to"
+            value="<?php echo htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8'); ?>">
+        </label>
+
+        <input
+          type="hidden"
+          name="status"
+          value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+
+        <button type="submit">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          Search
+        </button>
+
+        <?php if ($searchTerm !== "" || $dateFrom !== "" || $dateTo !== ""): ?>
+          <a href="orders.php?status=<?php echo urlencode($statusFilter); ?>">
+            <i class="fa-solid fa-xmark"></i>
+            Clear Filters
+          </a>
+
+        <?php endif; ?>
+
+      </form>
+
       <div class="order-filter-buttons">
 
-        <a href="orders.php?status=all"
+        <a href="orders.php?<?php echo $filterQuery; ?>&status=all"
           class="<?php echo $statusFilter === 'all' ? 'active' : ''; ?>">
           All Orders
         </a>
 
-        <a href="orders.php?status=confirmed"
+        <a href="orders.php?<?php echo $filterQuery; ?>&status=confirmed"
           class="<?php echo $statusFilter === 'confirmed' ? 'active' : ''; ?>">
           Confirmed
         </a>
 
-        <a href="orders.php?status=preparing"
+        <a href="orders.php?<?php echo $filterQuery; ?>&status=preparing"
           class="<?php echo $statusFilter === 'preparing' ? 'active' : ''; ?>">
           Preparing
         </a>
 
-        <a href="orders.php?status=ready"
+        <a href="orders.php?<?php echo $filterQuery; ?>&status=ready"
           class="<?php echo $statusFilter === 'ready' ? 'active' : ''; ?>">
           Ready
         </a>
@@ -487,11 +655,11 @@ if (!$itemsStmt) {
                     <td>
                       <div class="kitchen-food-items">
 
-                        <?php while ($food = $itemsResult->fetch_assoc()): ?>
+                        <small class="total-order-items">
+                          Total items: <?php echo (int) $order["total_items"]; ?>
+                        </small>
 
-                          <small class="total-order-items">
-                            Total items: <?php echo (int) $order["total_items"]; ?>
-                          </small>
+                        <?php while ($food = $itemsResult->fetch_assoc()): ?>
 
                           <div class="kitchen-food-item">
 
@@ -555,6 +723,18 @@ if (!$itemsStmt) {
 
                           <input type="hidden" name="action" value="start">
 
+                          <input type="hidden" name="search"
+                            value="<?php echo htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_from"
+                            value="<?php echo htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_to"
+                            value="<?php echo htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="status"
+                            value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+
                           <button class="action-button" type="submit">
                             Start
                           </button>
@@ -571,6 +751,18 @@ if (!$itemsStmt) {
 
                           <input type="hidden" name="action" value="ready">
 
+                          <input type="hidden" name="search"
+                            value="<?php echo htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_from"
+                            value="<?php echo htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_to"
+                            value="<?php echo htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="status"
+                            value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+
                           <button class="action-button" type="submit">
                             Mark Ready
                           </button>
@@ -583,7 +775,21 @@ if (!$itemsStmt) {
                           <input type="hidden" name="csrf_token"
                             value="<?php echo htmlspecialchars($_SESSION["chef_food_order_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
                           <input type="hidden" name="order_id" value="<?php echo (int) $order["id"]; ?>">
+
                           <input type="hidden" name="action" value="delivered">
+
+                          <input type="hidden" name="search"
+                            value="<?php echo htmlspecialchars($searchTerm, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_from"
+                            value="<?php echo htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="date_to"
+                            value="<?php echo htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8'); ?>">
+
+                          <input type="hidden" name="status"
+                            value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+
                           <button class="action-button delivery-action-button" type="submit">
                             <i class="fa-solid fa-truck" aria-hidden="true"></i> Mark Delivered
                           </button>
@@ -608,7 +814,19 @@ if (!$itemsStmt) {
               <?php else: ?>
 
                 <tr>
-                  <td colspan="7">No kitchen orders available.</td>
+                  <td colspan="7" class="empty-orders-message">
+                    <i class="fa-solid fa-inbox"></i>
+
+                    <strong>No kitchen orders found.</strong>
+
+                    <small>
+                      <?php if ($statusFilter === "all"): ?>
+                        There are currently no active kitchen orders.
+                      <?php else: ?>
+                        There are no <?php echo htmlspecialchars(ucfirst($statusFilter), ENT_QUOTES, "UTF-8"); ?> orders at the moment.
+                      <?php endif; ?>
+                    </small>
+                  </td>
                 </tr>
 
               <?php endif; ?>
