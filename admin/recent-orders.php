@@ -131,7 +131,7 @@ if (!$ordersResult) {
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr id="order-<?php echo (int) $order["id"]; ?>">
+                <tr>
                   <th>Order ID</th>
                   <th>Customer</th>
                   <th>Items</th>
