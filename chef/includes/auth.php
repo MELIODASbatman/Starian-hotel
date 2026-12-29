@@ -15,6 +15,12 @@ if (!isset($_SESSION["user_id"])) {
 // Connect to the database
 require_once __DIR__ . "/../../php/db.php";
 
+if (!isset($conn) || !($conn instanceof mysqli)) {
+  error_log("Chef authentication: database connection is unavailable.");
+  http_response_code(500);
+  exit("Unable to verify your account right now.");
+}
+
 // Verify the current user's account
 $userId = (int) $_SESSION["user_id"];
 
@@ -25,8 +31,21 @@ $stmt = $conn->prepare("
     LIMIT 1
 ");
 
-$stmt->bind_param("i", $userId);
-$stmt->execute();
+if (!$stmt) {
+  error_log("Unable to prepare chef authentication query: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to verify your account right now.");
+}
+
+if (
+  !$stmt->bind_param("i", $userId) ||
+  !$stmt->execute()
+) {
+  error_log("Unable to execute chef authentication query: " . $stmt->error);
+  $stmt->close();
+  http_response_code(500);
+  exit("Unable to verify your account right now.");
+}
 
 $result = $stmt->get_result();
 $user = $result->fetch_assoc();
