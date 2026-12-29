@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reception housekeeping coordination">
+  <title>Housekeeping | Starian Hotel</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/receptionist.css">
+  <script src="js/receptionist.js" defer></script>
+</head>
+<body data-page="housekeeping">
+  <div class="app-shell">
+    <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Close navigation" hidden></button>
+    <aside class="sidebar" id="receptionSidebar" aria-label="Reception navigation">
+      <a class="brand" href="index.html" data-view="dashboard"><img src="../img/starianlogo.png" alt=""><span>Starian <strong>Hotel</strong></span></a>
+      <div class="staff-card"><span class="staff-avatar"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span><span><strong id="sidebarReceptionistName">Receptionist</strong><small>Front desk · Demo</small></span></div>
+      <nav class="side-nav" aria-label="Reception dashboard">
+        <a class="nav-link" href="index.html" data-view="dashboard"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>
+        <a class="nav-link" href="bookings.html" data-view="bookings"><i class="fa-regular fa-calendar-check"></i><span>Bookings</span></a>
+        <a class="nav-link" href="checkins.html" data-view="checkins"><i class="fa-solid fa-right-to-bracket"></i><span>Check-ins</span></a>
+        <a class="nav-link" href="checkouts.html" data-view="checkouts"><i class="fa-solid fa-right-from-bracket"></i><span>Check-outs</span></a>
+        <a class="nav-link" href="rooms.html" data-view="rooms"><i class="fa-solid fa-bed"></i><span>Rooms</span></a>
+        <a class="nav-link" href="customers.html" data-view="customers"><i class="fa-solid fa-users"></i><span>Customers</span></a>
+        <a class="nav-link" href="payments.html" data-view="payments"><i class="fa-solid fa-money-bill-transfer"></i><span>Payments</span></a>
+        <a class="nav-link" href="food-orders.html" data-view="food-orders"><i class="fa-solid fa-utensils"></i><span>Food Orders</span></a>
+        <a class="nav-link" href="reports.html" data-view="reports"><i class="fa-solid fa-chart-column"></i><span>Reports</span></a>
+        <a class="nav-link" href="notifications.html" data-view="notifications"><i class="fa-regular fa-bell"></i><span>Notifications</span><span class="nav-count" id="notificationCount" hidden></span></a>
+        <a class="nav-link" href="profile.html" data-view="profile"><i class="fa-regular fa-user"></i><span>My Profile</span></a>
+        <a class="nav-link" href="staff-messages.html" data-view="staff-messages"><i class="fa-solid fa-people-group"></i><span>Staff Messages</span><span class="nav-count" id="staffMessageCount" hidden></span></a>
+        <a class="nav-link" href="customer-messages.html" data-view="customer-messages"><i class="fa-solid fa-envelope-open-text"></i><span>Customer Messages</span><span class="nav-count" id="customerMessageCount" hidden></span></a>
+      </nav>
+      <div class="sidebar-bottom"><span class="demo-label"><i class="fa-solid fa-flask"></i> Frontend demo</span><a class="nav-link exit-link" href="../login.php" id="exitDemo"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Exit Demo</span></a><p>Better Service<br><span>Better Stays</span></p></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <button class="mobile-menu-button" id="mobileMenuButton" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="receptionSidebar"><i class="fa-solid fa-bars"></i></button>
+        <div class="topbar-heading"><span class="eyebrow">STAR IAN HOTEL · FRONT DESK</span><strong id="topbarTitle">Housekeeping</strong></div>
+        <span class="topbar-spacer"></span><span class="demo-status"><span></span> Demo data saved in this browser</span>
+        <button class="topbar-icon" type="button" id="openNotifications" aria-label="Open notifications"><i class="fa-regular fa-bell"></i><span class="notification-badge" id="topNotificationCount" hidden></span></button>
+        <div class="topbar-user"><span class="user-initials" id="topbarInitials">FR</span><span><strong id="topbarReceptionistName">Front Desk</strong><small>Receptionist</small></span></div>
+      </header>
+      <main class="page-content">
+        <div class="storage-notice" id="storageNotice" role="status" hidden></div>
+        <div class="page-heading"><div><p class="eyebrow">ROOM OPERATIONS</p><h1>Housekeeping</h1><p class="subheading">Coordinate room cleaning, inspection, and readiness with the shared room list.</p></div></div>
+        <section class="housekeeping-status-grid">
+          <article class="panel"><div class="section-heading"><div><h2>Needs cleaning</h2></div></div><div class="room-status-list" id="housekeepingCleaning"></div></article>
+          <article class="panel"><div class="section-heading"><div><h2>Ready for occupancy</h2></div></div><div class="room-status-list" id="housekeepingReady"></div></article>
+          <article class="panel"><div class="section-heading"><div><h2>Awaiting inspection</h2></div></div><div class="room-status-list" id="housekeepingInspection"></div></article>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><h2>Create a housekeeping task</h2><p class="muted">New tasks are also sent to the Housekeeping staff-message demo.</p></div></div>
+          <form class="live-form" id="housekeepingForm">
+            <label><span>Room</span><select id="housekeepingRoom" required><option value="">Choose a room</option></select></label>
+            <label><span>Task</span><select id="housekeepingTaskType" required><option value="">Choose a task</option><option value="departure_clean">Departure clean</option><option value="stayover_service">Stayover service</option><option value="linen_change">Linen change</option><option value="inspection">Room inspection</option><option value="other">Other</option></select></label>
+            <label><span>Priority</span><select id="housekeepingPriority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+            <label class="wide"><span>Task notes</span><textarea id="housekeepingNotes" maxlength="1000" required placeholder="Add room or guest instructions"></textarea></label>
+            <div class="form-actions"><button class="button-primary" type="submit"><i class="fa-solid fa-plus"></i> Add task</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><h2>Housekeeping task board</h2><p class="muted">Completed rooms move to inspection before they can be marked ready.</p></div></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Room</th><th>Task</th><th>Notes</th><th>Priority</th><th>Status</th><th>Update</th></tr></thead><tbody id="housekeepingTasksTable"></tbody></table></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

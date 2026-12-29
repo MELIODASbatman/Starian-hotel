@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reception invoices and payment receipts">
+  <title>Invoices & Receipts | Starian Hotel</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/receptionist.css">
+  <script src="js/receptionist.js" defer></script>
+</head>
+<body data-page="invoices-receipts">
+  <div class="app-shell">
+    <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Close navigation" hidden></button>
+    <aside class="sidebar" id="receptionSidebar" aria-label="Reception navigation">
+      <a class="brand" href="index.html" data-view="dashboard"><img src="../img/starianlogo.png" alt=""><span>Starian <strong>Hotel</strong></span></a>
+      <div class="staff-card"><span class="staff-avatar"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span><span><strong id="sidebarReceptionistName">Receptionist</strong><small>Front desk · Demo</small></span></div>
+      <nav class="side-nav" aria-label="Reception dashboard">
+        <a class="nav-link" href="index.html" data-view="dashboard"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>
+        <a class="nav-link" href="bookings.html" data-view="bookings"><i class="fa-regular fa-calendar-check"></i><span>Bookings</span></a>
+        <a class="nav-link" href="checkins.html" data-view="checkins"><i class="fa-solid fa-right-to-bracket"></i><span>Check-ins</span></a>
+        <a class="nav-link" href="checkouts.html" data-view="checkouts"><i class="fa-solid fa-right-from-bracket"></i><span>Check-outs</span></a>
+        <a class="nav-link" href="rooms.html" data-view="rooms"><i class="fa-solid fa-bed"></i><span>Rooms</span></a>
+        <a class="nav-link" href="customers.html" data-view="customers"><i class="fa-solid fa-users"></i><span>Customers</span></a>
+        <a class="nav-link" href="payments.html" data-view="payments"><i class="fa-solid fa-money-bill-transfer"></i><span>Payments</span></a>
+        <a class="nav-link" href="food-orders.html" data-view="food-orders"><i class="fa-solid fa-utensils"></i><span>Food Orders</span></a>
+        <a class="nav-link" href="reports.html" data-view="reports"><i class="fa-solid fa-chart-column"></i><span>Reports</span></a>
+        <a class="nav-link" href="notifications.html" data-view="notifications"><i class="fa-regular fa-bell"></i><span>Notifications</span><span class="nav-count" id="notificationCount" hidden></span></a>
+        <a class="nav-link" href="profile.html" data-view="profile"><i class="fa-regular fa-user"></i><span>My Profile</span></a>
+        <a class="nav-link" href="staff-messages.html" data-view="staff-messages"><i class="fa-solid fa-people-group"></i><span>Staff Messages</span><span class="nav-count" id="staffMessageCount" hidden></span></a>
+        <a class="nav-link" href="customer-messages.html" data-view="customer-messages"><i class="fa-solid fa-envelope-open-text"></i><span>Customer Messages</span><span class="nav-count" id="customerMessageCount" hidden></span></a>
+      </nav>
+      <div class="sidebar-bottom"><span class="demo-label"><i class="fa-solid fa-flask"></i> Frontend demo</span><a class="nav-link exit-link" href="../login.php" id="exitDemo"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Exit Demo</span></a><p>Better Service<br><span>Better Stays</span></p></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <button class="mobile-menu-button" id="mobileMenuButton" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="receptionSidebar"><i class="fa-solid fa-bars"></i></button>
+        <div class="topbar-heading"><span class="eyebrow">STAR IAN HOTEL · FRONT DESK</span><strong id="topbarTitle">Invoices & Receipts</strong></div>
+        <span class="topbar-spacer"></span><span class="demo-status"><span></span> Demo data saved in this browser</span>
+        <button class="topbar-icon" type="button" id="openNotifications" aria-label="Open notifications"><i class="fa-regular fa-bell"></i><span class="notification-badge" id="topNotificationCount" hidden></span></button>
+        <div class="topbar-user"><span class="user-initials" id="topbarInitials">FR</span><span><strong id="topbarReceptionistName">Front Desk</strong><small>Receptionist</small></span></div>
+      </header>
+      <main class="page-content">
+        <div class="storage-notice" id="storageNotice" role="status" hidden></div>
+        <div class="page-heading"><div><p class="eyebrow">PAYMENT RECORDS</p><h1>Invoices & Receipts</h1><p class="subheading">Generate booking invoices and print or reprint receipts for recorded demo payments.</p></div></div>
+        <section class="panel">
+          <div class="section-heading"><div><h2>Booking invoices</h2><p class="muted">Totals include linked food orders; balances use the shared payment records.</p></div></div>
+          <div class="filter-toolbar">
+            <label class="search-field"><i class="fa-solid fa-magnifying-glass"></i><input id="invoiceSearch" type="search" placeholder="Search booking, guest, or room" aria-label="Search invoices"></label>
+            <label><span>Payment status</span><select id="invoiceStatusFilter"><option value="all">All statuses</option><option value="paid">Paid</option><option value="partial">Partial</option><option value="unpaid">Unpaid</option></select></label>
+          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Booking</th><th>Customer</th><th>Room</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Documents</th></tr></thead><tbody id="invoicesTable"></tbody></table></div>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><h2>Recorded payments</h2><p class="muted">Choose any payment to print its receipt again.</p></div></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Receipt</th><th>Booking</th><th>Customer</th><th>Amount</th><th>Method</th><th>Date</th><th>Print</th></tr></thead><tbody id="invoicePaymentsTable"></tbody></table></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <dialog class="detail-dialog receipt-dialog" id="invoiceDialog" aria-labelledby="invoiceDialogTitle">
+    <div class="dialog-heading receipt-actions"><div><p class="eyebrow">BOOKING DOCUMENT</p><h2 id="invoiceDialogTitle">Invoice</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close invoice"><i class="fa-solid fa-xmark"></i></button></div>
+    <div id="invoiceContent"></div>
+    <div class="dialog-actions receipt-actions"><button class="button-secondary" type="button" data-close-dialog>Close</button><button class="button-primary" id="printInvoice" type="button"><i class="fa-solid fa-print"></i>Print invoice</button></div>
+  </dialog>
+  <dialog class="detail-dialog receipt-dialog" id="receiptDialog" aria-labelledby="receiptTitle">
+    <div class="dialog-heading receipt-actions"><div><p class="eyebrow">PAYMENT RECEIPT</p><h2 id="receiptTitle">Receipt</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close receipt"><i class="fa-solid fa-xmark"></i></button></div>
+    <div id="receiptContent"></div>
+    <div class="dialog-actions receipt-actions"><button class="button-secondary" type="button" data-close-dialog>Close</button><button class="button-primary" id="printReceipt" type="button"><i class="fa-solid fa-print"></i>Print receipt</button></div>
+  </dialog>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
