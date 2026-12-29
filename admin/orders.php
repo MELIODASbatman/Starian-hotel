@@ -251,6 +251,7 @@ if (!$deliveryRecordsResult) {
         </div>
 
         <form class="admin-logout-form" method="post" action="../logout.php">
+          <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["profile_csrf_token"], ENT_QUOTES, "UTF-8"); ?>" />
           <button class="logout-link" type="submit">
             <i class="fa-solid fa-right-from-bracket"></i>
             Log out

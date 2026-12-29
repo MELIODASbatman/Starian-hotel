@@ -1,3 +1,5 @@
 # Private email configuration
 /config/mail.php
 /README.md
+
+/database/migrations/add-food-menu-is-archived.sql
