@@ -1,4 +1,3 @@
-
 <?php
 
 session_start();
@@ -67,7 +66,19 @@ if (!$statusStatement) {
   exit;
 }
 
-$statusStatement->bind_param("i", $userId);
+if (!$statusStatement->bind_param("i", $userId)) {
+  error_log("Unable to bind customer status check: " . $statusStatement->error);
+  $statusStatement->close();
+
+  http_response_code(500);
+
+  echo json_encode([
+    "success" => false,
+    "message" => "Unable to verify your account right now."
+  ]);
+
+  exit;
+}
 
 if (!$statusStatement->execute()) {
   error_log("Unable to check customer status: " . $statusStatement->error);
@@ -177,19 +188,33 @@ if (count($items) > 16) {
 
   exit;
 }
+$transactionStarted = false;
 
 try {
-  $conn->begin_transaction();
+  if (!$conn->begin_transaction()) {
+    error_log("Unable to start food order transaction: " . $conn->error);
+    throw new RuntimeException("Unable to start your order right now.");
+  }
+
+  $transactionStarted = true;
 
   $validatedItems = [];
+  $seenFoodIds = [];
   $totalAmount = 0;
 
   // 5. Validate each food item using its database ID
   $foodStatement = $conn->prepare(
     "SELECT id, food_name, price
          FROM food_menu
-         WHERE id = ? AND is_available = 1"
+         WHERE id = ? AND is_available = 1 AND is_archived = 0
+         FOR UPDATE
+    "
   );
+
+  if (!$foodStatement) {
+    error_log("Unable to prepare food availability check: " . $conn->error);
+    throw new RuntimeException("We could not verify menu availability right now.");
+  }
 
   foreach ($items as $item) {
     $foodId = filter_var(
@@ -201,6 +226,7 @@ try {
       $item["quantity"] ?? null,
       FILTER_VALIDATE_INT
     );
+
 
     if (
       $foodId === false ||
@@ -216,8 +242,19 @@ try {
       );
     }
 
-    $foodStatement->bind_param("i", $foodId);
-    $foodStatement->execute();
+    if (isset($seenFoodIds[$foodId])) {
+      throw new Exception("Your cart contains a duplicate food item.");
+    }
+
+    $seenFoodIds[$foodId] = true;
+
+    if (
+      !$foodStatement->bind_param("i", $foodId) ||
+      !$foodStatement->execute()
+    ) {
+      error_log("Unable to check food availability: " . $foodStatement->error);
+      throw new RuntimeException("We could not verify menu availability right now.");
+    }
 
     $result = $foodStatement->get_result();
     $food = $result->fetch_assoc();
@@ -275,16 +312,27 @@ try {
     VALUES (?, ?, ?, ?, ?)"
   );
 
-  $orderStatement->bind_param(
-    "idsss",
-    $userId,
-    $totalAmount,
-    $orderStatus,
-    $paymentStatus,
-    $paymentMethod
-  );
+  if (!$orderStatement) {
+    error_log("Unable to prepare food order insert: " . $conn->error);
+    throw new RuntimeException("Unable to save your order right now.");
+  }
 
-  $orderStatement->execute();
+  if (
+    !$orderStatement->bind_param(
+      "idsss",
+      $userId,
+      $totalAmount,
+      $orderStatus,
+      $paymentStatus,
+      $paymentMethod
+    ) ||
+    !$orderStatement->execute()
+  ) {
+    error_log("Unable to save food order: " . $orderStatement->error);
+    $orderStatement->close();
+
+    throw new RuntimeException("Unable to save your order right now.");
+  }
 
   $orderId = $conn->insert_id;
 
@@ -298,28 +346,44 @@ try {
          VALUES (?, ?, ?, ?, ?)"
   );
 
+  if (!$itemStatement) {
+    error_log("Unable to prepare food order item insert: " . $conn->error);
+    throw new RuntimeException("Unable to save your order items right now.");
+  }
+
   foreach ($validatedItems as $item) {
     $foodId = $item["food_id"];
     $quantity = $item["quantity"];
     $price = $item["price"];
     $subtotal = $item["subtotal"];
 
-    $itemStatement->bind_param(
-      "iiidd",
-      $orderId,
-      $foodId,
-      $quantity,
-      $price,
-      $subtotal
-    );
+    if (
+      !$itemStatement->bind_param(
+        "iiidd",
+        $orderId,
+        $foodId,
+        $quantity,
+        $price,
+        $subtotal
+      ) ||
+      !$itemStatement->execute()
+    ) {
+      error_log("Unable to save food order item: " . $itemStatement->error);
+      $itemStatement->close();
 
-    $itemStatement->execute();
+      throw new RuntimeException("Unable to save your order items right now.");
+    }
   }
 
   $itemStatement->close();
 
   // 8. Commit the transaction
-  $conn->commit();
+  if (!$conn->commit()) {
+    error_log("Unable to commit food order transaction: " . $conn->error);
+    throw new RuntimeException("Unable to complete your order right now.");
+  }
+
+  $transactionStarted = false;
 
   require_once __DIR__ . "/send-email.php";
   $customerEmailSent = sendFoodOrderStatusEmail($conn, $orderId, "pending");
@@ -334,11 +398,17 @@ try {
     "total_amount" => $totalAmount
   ]);
 } catch (Throwable $error) {
-  $conn->rollback();
+  if ($transactionStarted) {
+    if (!$conn->rollback()) {
+      error_log("Food order rollback failed: " . $conn->error);
+    }
+
+    $transactionStarted = false;
+  }
 
   error_log("Food order error: " . $error->getMessage());
 
-  http_response_code(400);
+  http_response_code($error instanceof RuntimeException ? 500 : 400);
 
   echo json_encode([
     "success" => false,

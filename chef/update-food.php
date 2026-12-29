@@ -80,7 +80,7 @@ if (
 $stmt = $conn->prepare("
     SELECT image
     FROM food_menu
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
     LIMIT 1
 ");
 
@@ -89,8 +89,14 @@ if (!$stmt) {
   exit("Unable to retrieve the food item.");
 }
 
-$stmt->bind_param("i", $foodId);
-$stmt->execute();
+if (
+  !$stmt->bind_param("i", $foodId) ||
+  !$stmt->execute()
+) {
+  error_log("Unable to retrieve existing food image: " . $stmt->error);
+  $stmt->close();
+  exit("Unable to retrieve the food item.");
+}
 
 $result = $stmt->get_result();
 $existingFood = $result->fetch_assoc();
@@ -186,7 +192,7 @@ $stmt = $conn->prepare("
         price = ?,
         image = ?,
         is_available = ?
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
 ");
 
 if (!$stmt) {
@@ -208,23 +214,86 @@ $stmt->bind_param(
   $foodId
 );
 
-if ($stmt->execute()) {
 
+$updateSuccessful = $stmt->execute();
+
+if (!$updateSuccessful) {
+  error_log("Chef menu update failed: " . $stmt->error);
   $stmt->close();
 
-  // Notify the administrator about the updated menu item
+  if ($newImageDestination !== null && is_file($newImageDestination)) {
+    unlink($newImageDestination);
+  }
+
+  exit("Unable to update the food item.");
+}
+
+$affectedRows = $stmt->affected_rows;
+$stmt->close();
+
+if ($affectedRows === 0) {
+
+  // Check whether the food item still exists and is active
+  $checkStmt = $conn->prepare("
+    SELECT id
+    FROM food_menu
+    WHERE id = ? AND is_archived = 0
+    LIMIT 1
+  ");
+
+  if (!$checkStmt) {
+    error_log("Unable to verify chef menu item: " . $conn->error);
+
+    if ($newImageDestination !== null && is_file($newImageDestination)) {
+      unlink($newImageDestination);
+    }
+
+    http_response_code(500);
+    exit("Unable to verify the food item.");
+  }
+
+  if (
+    !$checkStmt->bind_param("i", $foodId) ||
+    !$checkStmt->execute()
+  ) {
+    error_log("Unable to verify chef menu item: " . $checkStmt->error);
+    $checkStmt->close();
+
+    if ($newImageDestination !== null && is_file($newImageDestination)) {
+      unlink($newImageDestination);
+    }
+
+    http_response_code(500);
+    exit("Unable to verify the food item.");
+  }
+
+  $stillActive = $checkStmt->get_result()->num_rows === 1;
+  $checkStmt->close();
+
+  if (!$stillActive) {
+    if ($newImageDestination !== null && is_file($newImageDestination)) {
+      unlink($newImageDestination);
+    }
+
+    http_response_code(404);
+    exit("Food item not found or has been archived.");
+  }
+}
+
+// Notify the administrator about the updated menu item
+if ($affectedRows === 1) {
+
   $notificationTitle = "Menu item updated";
   $notificationMessage = $foodName . " was updated in the food menu.";
   $notificationType = "menu_updated";
 
   $notificationStmt = $conn->prepare("
-        INSERT INTO admin_notifications
-        (title, message, notification_type, related_id)
-        VALUES (?, ?, ?, ?)
-    ");
+    INSERT INTO admin_notifications
+    (title, message, notification_type, related_id)
+    VALUES (?, ?, ?, ?)
+  ");
 
   if ($notificationStmt) {
-
     $notificationStmt->bind_param(
       "sssi",
       $notificationTitle,
@@ -241,53 +310,47 @@ if ($stmt->execute()) {
   } else {
     error_log("Unable to prepare menu update notification: " . $conn->error);
   }
+}
 
-  // Delete the previous image only after a successful update
-  if ($newImageDestination !== null) {
+// Delete the previous image only after a successful update
+if ($affectedRows === 1 && $newImageDestination !== null) {
 
-    $oldImagePath = (string) $existingFood["image"];
+  $oldImagePath = (string) $existingFood["image"];
 
-    if (strpos($oldImagePath, "img/") === 0) {
+  if (strpos($oldImagePath, "img/") === 0) {
 
-      $oldImageFilename = basename($oldImagePath);
-      $oldImageFile = __DIR__ . "/../img/" . $oldImageFilename;
+    $oldImageFilename = basename($oldImagePath);
+    $oldImageFile = __DIR__ . "/../img/" . $oldImageFilename;
 
-      // Check whether another menu item uses the same image
-      $oldImageCheck = $conn->prepare("
-    SELECT COUNT(*) AS usage_count
-    FROM food_menu
-    WHERE image = ? AND id <> ?
-");
+    $oldImageCheck = $conn->prepare("
+      SELECT COUNT(*) AS usage_count
+      FROM food_menu
+      WHERE image = ? AND id <> ? AND is_archived = 0
+    ");
 
-      if ($oldImageCheck) {
+    if ($oldImageCheck) {
+      $oldImageCheck->bind_param("si", $oldImagePath, $foodId);
 
-        $oldImageCheck->bind_param("si", $oldImagePath, $foodId);
-        $oldImageCheck->execute();
-
+      if ($oldImageCheck->execute()) {
         $imageUsage = $oldImageCheck->get_result()->fetch_assoc();
 
-        $oldImageCheck->close();
-
         if (
+          $imageUsage &&
           (int) $imageUsage["usage_count"] === 0 &&
           is_file($oldImageFile)
         ) {
           unlink($oldImageFile);
         }
+      } else {
+        error_log("Unable to check old food image usage: " . $oldImageCheck->error);
       }
+
+      $oldImageCheck->close();
+    } else {
+      error_log("Unable to prepare old food image check: " . $conn->error);
     }
   }
-
-  header("Location: menu.php?success=updated");
-  exit;
-} else {
-
-  // Remove the newly uploaded image if the update fails
-  if ($newImageDestination !== null && is_file($newImageDestination)) {
-    unlink($newImageDestination);
-  }
-
-  $stmt->close();
-
-  exit("Unable to update the food item.");
 }
+
+header("Location: menu.php?success=updated");
+exit;

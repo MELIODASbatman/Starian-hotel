@@ -34,7 +34,7 @@ if (
 $stmt = $conn->prepare("
     SELECT image
     FROM food_menu
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
     LIMIT 1
 ");
 
@@ -145,7 +145,7 @@ $updateStmt = $conn->prepare("
         price = ?,
         image = ?,
         is_available = ?
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
 ");
 
 if (!$updateStmt) {
@@ -156,18 +156,19 @@ if (!$updateStmt) {
   $redirectWithError("Unable to update menu item. Please try again.", $formValues);
 }
 
-$updateStmt->bind_param(
-  "sssdsii",
-  $foodName,
-  $description,
-  $category,
-  $priceValue,
-  $imageName,
-  $isAvailable,
-  $id
-);
-
-if (!$updateStmt->execute()) {
+if (
+  !$updateStmt->bind_param(
+    "sssdsii",
+    $foodName,
+    $description,
+    $category,
+    $priceValue,
+    $imageName,
+    $isAvailable,
+    $id
+  ) ||
+  !$updateStmt->execute()
+) {
   error_log("Unable to update menu item: " . $updateStmt->error);
   $updateStmt->close();
   if ($newImagePath !== null && is_file($newImagePath)) {
@@ -176,6 +177,52 @@ if (!$updateStmt->execute()) {
   $redirectWithError("Unable to update menu item. Please try again.", $formValues);
 }
 
+$affectedRows = $updateStmt->affected_rows;
 $updateStmt->close();
+
+if ($affectedRows === 0) {
+  $checkStmt = $conn->prepare("
+    SELECT id
+    FROM food_menu
+    WHERE id = ? AND is_archived = 0
+    LIMIT 1
+  ");
+
+  if (!$checkStmt) {
+    error_log("Unable to verify menu item after update: " . $conn->error);
+
+    if ($newImagePath !== null && is_file($newImagePath)) {
+      unlink($newImagePath);
+    }
+
+    $redirectWithError("Unable to verify the menu item. Please try again.", $formValues);
+  }
+
+  $checkStmt->bind_param("i", $id);
+
+  if (!$checkStmt->execute()) {
+    error_log("Unable to verify menu item update: " . $checkStmt->error);
+    $checkStmt->close();
+
+    if ($newImagePath !== null && is_file($newImagePath)) {
+      unlink($newImagePath);
+    }
+
+    $redirectWithError("Unable to verify the menu item. Please try again.", $formValues);
+  }
+
+  $stillActive = $checkStmt->get_result()->num_rows === 1;
+  $checkStmt->close();
+
+  if (!$stillActive) {
+    if ($newImagePath !== null && is_file($newImagePath)) {
+      unlink($newImagePath);
+    }
+
+    http_response_code(404);
+    exit("Menu item not found or has been archived.");
+  }
+}
+
 header("Location: edit-menu-item.php?id=" . $id . "&updated=1");
 exit;

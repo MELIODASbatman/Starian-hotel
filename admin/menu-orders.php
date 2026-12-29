@@ -6,30 +6,30 @@ require_once __DIR__ . "/../php/db.php";
 $adminName = $_SESSION["fullname"] ?? "Administrator";
 $menuCategories = require __DIR__ . "/../php/menu_categories.php";
 
-// Generate a CSRF token for menu deletion
+// Generate a CSRF token for menu archive and restore actions
 if (empty($_SESSION["menu_delete_csrf_token"])) {
   $_SESSION["menu_delete_csrf_token"] = bin2hex(random_bytes(32));
 }
 
-// Display menu deletion feedback
+// Display menu archive and restore feedback
 $deleteMessage = "";
 $deleteMessageType = "";
 
 $deleteStatus = $_GET["delete_status"] ?? "";
 
 switch ($deleteStatus) {
-  case "deleted":
-    $deleteMessage = "Menu item deleted successfully.";
+  case "archived":
+    $deleteMessage = "Menu item archived successfully.";
     $deleteMessageType = "success";
     break;
 
-  case "unavailable":
-    $deleteMessage = "This item has previous orders, so it was marked unavailable instead.";
+  case "restored":
+    $deleteMessage = "Menu item restored successfully.";
     $deleteMessageType = "success";
     break;
 
-  case "not_found":
-    $deleteMessage = "The selected menu item was not found.";
+  case "unchanged":
+    $deleteMessage = "The menu item was already in that archive state.";
     $deleteMessageType = "error";
     break;
 
@@ -39,20 +39,36 @@ switch ($deleteStatus) {
     break;
 
   case "error":
-    $deleteMessage = "Something went wrong. The menu item could not be deleted.";
+    $deleteMessage = "Something went wrong. The menu item could not be updated.";
     $deleteMessageType = "error";
     break;
 }
 
-// Fetch menu items from the database
+// Fetch active menu items
 $menuItemsResult = $conn->query("
     SELECT id, food_name, category, price, image, is_available
     FROM food_menu
+    WHERE is_archived = 0
     ORDER BY id DESC
 ");
 
 if (!$menuItemsResult) {
-  die("Error fetching menu items: " . $conn->error);
+  error_log("Error fetching active menu items: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load menu items right now.");
+}
+
+$archivedItemsResult = $conn->query("
+    SELECT id, food_name, category, price, image, is_available
+    FROM food_menu
+    WHERE is_archived = 1
+    ORDER BY id DESC
+");
+
+if (!$archivedItemsResult) {
+  error_log("Error fetching archived menu items: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load archived menu items right now.");
 }
 
 // Fetch the five most recent food orders
@@ -82,7 +98,9 @@ $recentOrdersResult = $conn->query("
 ");
 
 if (!$recentOrdersResult) {
-  die("Error fetching recent orders: " . $conn->error);
+  error_log("Error fetching recent food orders: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load recent food orders right now.");
 }
 ?>
 
@@ -114,16 +132,16 @@ if (!$recentOrdersResult) {
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
-                <a href="kitchen-stock-audit.php">
+        <a href="kitchen-stock-audit.php">
           <i class="fa-solid fa-clipboard-check"></i>
           Kitchen Stock Audit
         </a>
-                <a href="kitchen-stock-investigations.php">
-                  <i class="fa-solid fa-shield-halved"></i>
-                  Stock Investigations
-                </a>
+        <a href="kitchen-stock-investigations.php">
+          <i class="fa-solid fa-shield-halved"></i>
+          Stock Investigations
+        </a>
 
-<a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
+        <a href="reports.php"><i class="fa-solid fa-chart-column"></i>Reports</a>
         <a href="contact-messages.php"><i class="fa-regular fa-envelope"></i>Contact Messages</a>
       </nav>
       <p class="sidebar-motto">Better Service<span>Better Stays</span></p>
@@ -225,12 +243,17 @@ if (!$recentOrdersResult) {
                         <form
                           method="POST"
                           action="delete-menu-item.php"
-                          onsubmit="return confirm('Are you sure you want to delete this menu item?');"
+                          onsubmit="return confirm('Archive this menu item? It will no longer be offered for new orders.');"
                           style="display: inline;">
                           <input
                             type="hidden"
                             name="id"
                             value="<?php echo (int) $item['id']; ?>">
+
+                          <input
+                            type="hidden"
+                            name="action"
+                            value="archive">
 
                           <input
                             type="hidden"
@@ -244,15 +267,66 @@ if (!$recentOrdersResult) {
                           <button
                             type="submit"
                             class="icon-button danger-action"
-                            title="Delete"
-                            aria-label="Delete <?php echo htmlspecialchars($item['food_name'], ENT_QUOTES, 'UTF-8'); ?>">
-                            <i class="fas fa-trash"></i>
+                            title="Archive"
+                            aria-label="Archive <?php echo htmlspecialchars($item['food_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <i class="fas fa-box-archive"></i>
                           </button>
                         </form>
                       </td>
                     </tr>
 
                   <?php endwhile; ?>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-heading">
+              <h2>Archived Items</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Image</th>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Price (KSh)</th>
+                    <th>Availability before archive</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php if ($archivedItemsResult->num_rows === 0): ?>
+                    <tr>
+                      <td colspan="6">No archived menu items.</td>
+                    </tr>
+                  <?php else: ?>
+                    <?php while ($item = $archivedItemsResult->fetch_assoc()): ?>
+                      <tr>
+                        <td>
+                          <img src="../img/<?php echo htmlspecialchars(basename($item["image"] ?? ""), ENT_QUOTES, "UTF-8"); ?>"
+                            alt="" class="food-thumbnail">
+                        </td>
+                        <td><?php echo htmlspecialchars($item["food_name"], ENT_QUOTES, "UTF-8"); ?></td>
+                        <td><?php echo htmlspecialchars($item["category"], ENT_QUOTES, "UTF-8"); ?></td>
+                        <td>KSh <?php echo number_format((float) $item["price"], 2); ?></td>
+                        <td><?php echo (int) $item["is_available"] === 1 ? "Available" : "Unavailable"; ?></td>
+                        <td class="actions">
+                          <form method="POST" action="delete-menu-item.php"
+                            onsubmit="return confirm('Restore this menu item with its current details and availability?');">
+                            <input type="hidden" name="id" value="<?php echo (int) $item["id"]; ?>">
+                            <input type="hidden" name="action" value="restore">
+                            <input type="hidden" name="csrf_token"
+                              value="<?php echo htmlspecialchars($_SESSION["menu_delete_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+                            <button type="submit" class="icon-button"
+                              title="Restore"
+                              aria-label="Restore <?php echo htmlspecialchars($item["food_name"], ENT_QUOTES, "UTF-8"); ?>">
+                              <i class="fas fa-rotate-left"></i>
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    <?php endwhile; ?>
+                  <?php endif; ?>
                 </tbody>
               </table>
             </div>

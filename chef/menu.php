@@ -4,14 +4,31 @@ require_once __DIR__ . "/includes/auth.php";
 $categories = require __DIR__ . "/../php/menu_categories.php";
 
 $menuItems = [];
+$archivedItems = [];
+$menuStatusMessages = [
+  "archived" => "Food item archived successfully.",
+  "restored" => "Food item restored successfully.",
+  "unchanged" => "The food item was already in that archive state.",
+  "invalid" => "Invalid food item request.",
+  "error" => "Unable to update the food item. Please try again."
+];
+$menuStatusInput = $_GET["menu_status"] ?? "";
+$menuStatus = is_string($menuStatusInput) ? $menuStatusInput : "";
+
+if (empty($_SESSION["chef_csrf_token"])) {
+  $_SESSION["chef_csrf_token"] = bin2hex(random_bytes(32));
+}
+
 $menuQuery = $conn->query("
-  SELECT id, food_name, description, category, price, image, is_available
+  SELECT id, food_name, description, category, price, image, is_available, is_archived
   FROM food_menu
   ORDER BY id ASC
 ");
 
 if (!$menuQuery) {
-  die("Menu query error: " . $conn->error);
+  error_log("Chef menu query error: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load the food menu right now.");
 }
 
 while ($item = $menuQuery->fetch_assoc()) {
@@ -28,6 +45,11 @@ while ($item = $menuQuery->fetch_assoc()) {
   }
 
   $item["category"] = $itemCategory;
+  if ((int) $item["is_archived"] === 1) {
+    $archivedItems[] = $item;
+    continue;
+  }
+
   $menuItems[] = $item;
 
   if ($itemCategory !== "" && !in_array($itemCategory, $categories, true)) {
@@ -143,6 +165,13 @@ foreach ($categories as $index => $category) {
 
       <?php endif; ?>
 
+      <?php if (isset($menuStatusMessages[$menuStatus])): ?>
+        <div class="<?php echo in_array($menuStatus, ["archived", "restored"], true) ? "success-message" : "error-message"; ?>"
+          role="status" aria-live="polite">
+          <?php echo htmlspecialchars($menuStatusMessages[$menuStatus], ENT_QUOTES, "UTF-8"); ?>
+        </div>
+      <?php endif; ?>
+
       <div class="chef-menu-heading">
         <div class="chef-menu-title">
           <i class="fa-solid fa-bell-concierge" aria-hidden="true"></i>
@@ -202,9 +231,17 @@ foreach ($categories as $index => $category) {
                       <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
 
                     </a>
-                    <button class="delete-food-button" type="button" aria-label="Delete <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
-                      <i class="fa-solid fa-trash" aria-hidden="true"></i> Delete
-                    </button>
+                    <form method="post" action="archive-food.php"
+                      onsubmit="return confirm('Archive this food item? It will no longer be offered for new orders.');">
+                      <input type="hidden" name="csrf_token"
+                        value="<?php echo htmlspecialchars($_SESSION["chef_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+                      <input type="hidden" name="food_id" value="<?php echo (int) $item["id"]; ?>">
+                      <input type="hidden" name="action" value="archive">
+                      <button class="delete-food-button" type="submit"
+                        aria-label="Archive <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
+                        <i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archive
+                      </button>
+                    </form>
                   </div>
                 </div>
               </article>
@@ -212,6 +249,50 @@ foreach ($categories as $index => $category) {
           </div>
         </section>
       <?php endforeach; ?>
+
+      <section class="chef-menu-category" id="archived-items" aria-labelledby="archived-items-heading">
+        <div class="food-category-heading">
+          <h2 id="archived-items-heading">Archived Items</h2>
+          <span><?php echo count($archivedItems); ?> items</span>
+        </div>
+        <?php if ($archivedItems === []): ?>
+          <p>No archived food items.</p>
+        <?php else: ?>
+          <div class="food-menu-grid">
+            <?php foreach ($archivedItems as $item):
+              $imageFilename = rawurldecode(basename((string) ($item["image"] ?? "")));
+              $imagePath = "../img/" . rawurlencode($imageFilename);
+              $foodName = (string) ($item["food_name"] ?? "");
+            ?>
+              <article class="chef-food-card">
+                <img src="<?php echo htmlspecialchars($imagePath, ENT_QUOTES, "UTF-8"); ?>"
+                  alt="<?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
+                <div class="chef-food-info">
+                  <h2><?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?></h2>
+                  <p><?php echo htmlspecialchars((string) ($item["description"] ?? ""), ENT_QUOTES, "UTF-8"); ?></p>
+                  <strong class="chef-food-price">KSh <?php echo number_format((float) $item["price"]); ?></strong>
+                  <span class="food-availability food-availability-unavailable">
+                    Archived · <?php echo (int) $item["is_available"] === 1 ? "Available before archive" : "Unavailable before archive"; ?>
+                  </span>
+                  <div class="food-card-actions">
+                    <form method="post" action="archive-food.php"
+                      onsubmit="return confirm('Restore this food item with its current details and availability?');">
+                      <input type="hidden" name="csrf_token"
+                        value="<?php echo htmlspecialchars($_SESSION["chef_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+                      <input type="hidden" name="food_id" value="<?php echo (int) $item["id"]; ?>">
+                      <input type="hidden" name="action" value="restore">
+                      <button class="edit-food-button" type="submit"
+                        aria-label="Restore <?php echo htmlspecialchars($foodName, ENT_QUOTES, "UTF-8"); ?>">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Restore
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+      </section>
     </main>
   </div>
   <script>

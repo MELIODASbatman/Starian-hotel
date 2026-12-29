@@ -28,12 +28,15 @@ $menuItems = [];
 
 $sql = "SELECT id, food_name, description, category, price, image
         FROM food_menu
-        WHERE is_available = 1
+        WHERE is_available = 1 AND is_archived = 0
         ORDER BY id ASC";
 
 $result = $conn->query($sql);
+
 if (!$result) {
-  die("Menu query error: " . $conn->error);
+  error_log("Customer menu query error: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load the menu right now. Please try again later.");
 }
 
 if ($result) {
@@ -175,6 +178,7 @@ if ($result) {
         );
       ?>
 
+
         <section
           class="food-category"
           id="<?php echo htmlspecialchars($categoryIds[$category], ENT_QUOTES, "UTF-8"); ?>">
@@ -231,8 +235,9 @@ if ($result) {
         </section>
 
       <?php endforeach; ?>
-  </main>
 
+    </section>
+  </main>
   <button
     class="cart-button"
     id="open-cart"

@@ -22,13 +22,22 @@ $stmt = $conn->prepare("
         image,
         is_available
     FROM food_menu
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
     LIMIT 1
 ");
 
-$stmt->bind_param("i", $foodId);
-$stmt->execute();
+if (!$stmt) {
+  error_log("Unable to prepare chef food edit query: " . $conn->error);
+  http_response_code(500);
+  exit("Unable to load the food item right now.");
+}
 
+if (!$stmt->bind_param("i", $foodId) || !$stmt->execute()) {
+  error_log("Unable to load chef food item: " . $stmt->error);
+  $stmt->close();
+  http_response_code(500);
+  exit("Unable to load the food item right now.");
+}
 $result = $stmt->get_result();
 $food = $result->fetch_assoc();
 

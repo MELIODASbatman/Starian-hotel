@@ -16,7 +16,7 @@ if (!$id || $id < 1) {
 $stmt = $conn->prepare("
     SELECT id, food_name, description, category, price, image, is_available
     FROM food_menu
-    WHERE id = ?
+    WHERE id = ? AND is_archived = 0
     LIMIT 1
 ");
 
@@ -26,8 +26,10 @@ if (!$stmt) {
   exit("Unable to load this menu item right now.");
 }
 
-$stmt->bind_param("i", $id);
-if (!$stmt->execute()) {
+if (
+  !$stmt->bind_param("i", $id) ||
+  !$stmt->execute()
+) {
   error_log("Unable to load menu item: " . $stmt->error);
   $stmt->close();
   http_response_code(500);
@@ -130,16 +132,16 @@ if (empty($_SESSION["menu_item_csrf_token"])) {
         <a href="staff-conversations.php"><i class="fa-solid fa-comments"></i>Staff Conversations</a>
         <a href="former-staff.php"><i class="fa-solid fa-user-clock"></i>Former Staff</a>
 
-                <a href="kitchen-stock-audit.php">
+        <a href="kitchen-stock-audit.php">
           <i class="fa-solid fa-clipboard-check"></i>
           Kitchen Stock Audit
         </a>
-                <a href="kitchen-stock-investigations.php">
-                  <i class="fa-solid fa-shield-halved"></i>
-                  Stock Investigations
-                </a>
+        <a href="kitchen-stock-investigations.php">
+          <i class="fa-solid fa-shield-halved"></i>
+          Stock Investigations
+        </a>
 
-<a href="reports.php">
+        <a href="reports.php">
           <i class="fa-solid fa-chart-column"></i>Reports
         </a>
         <a href="contact-messages.php">
@@ -364,10 +366,18 @@ if (empty($_SESSION["menu_item_csrf_token"])) {
                 </label>
 
                 <div>
-                  <img
-                    src="../img/<?= htmlspecialchars(basename($item["image"]), ENT_QUOTES, "UTF-8") ?>"
-                    alt="<?= htmlspecialchars($item["food_name"], ENT_QUOTES, "UTF-8") ?>"
-                    style="width: 150px; height: 110px; object-fit: cover; border-radius: 8px;">
+                  <?php if (!empty($item["image"])): ?>
+
+                    <img
+                      src="../img/<?= htmlspecialchars(basename((string) $item["image"]), ENT_QUOTES, "UTF-8") ?>"
+                      alt="<?= htmlspecialchars($item["food_name"], ENT_QUOTES, "UTF-8") ?>"
+                      style="width: 150px; height: 110px; object-fit: cover; border-radius: 8px;">
+
+                  <?php else: ?>
+
+                    <p>No image uploaded for this food item.</p>
+
+                  <?php endif; ?>
                 </div>
 
                 <input
