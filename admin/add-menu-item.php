@@ -178,8 +178,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </a>
 
         <a class="active" href="menu-orders.php" aria-current="page">
-          <i class="fa-solid fa-utensils"></i>Menu / Orders
+          <i class="fa-solid fa-utensils"></i>Menu
         </a>
+        <a href="recent-orders.php"><i class="fa-solid fa-clock-rotate-left"></i>Recent Orders</a>
 
         <a href="bookings.php">
           <i class="fa-regular fa-calendar-check"></i>Bookings

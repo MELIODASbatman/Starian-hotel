@@ -71,37 +71,6 @@ if (!$archivedItemsResult) {
   exit("Unable to load archived menu items right now.");
 }
 
-// Fetch the five most recent food orders
-$recentOrdersResult = $conn->query("
-    SELECT
-        fo.id,
-        fo.total_amount,
-        fo.order_status,
-        fo.payment_status,
-        fo.created_at,
-        u.fullname,
-        COALESCE(SUM(foi.quantity), 0) AS total_items
-    FROM food_orders fo
-    LEFT JOIN users u
-        ON fo.user_id = u.id
-    LEFT JOIN food_order_items foi
-        ON fo.id = foi.order_id
-    GROUP BY
-        fo.id,
-        fo.total_amount,
-        fo.order_status,
-        fo.payment_status,
-        fo.created_at,
-        u.fullname
-    ORDER BY fo.created_at DESC, fo.id DESC
-    LIMIT 5
-");
-
-if (!$recentOrdersResult) {
-  error_log("Error fetching recent food orders: " . $conn->error);
-  http_response_code(500);
-  exit("Unable to load recent food orders right now.");
-}
 ?>
 
 <!doctype html>
@@ -110,8 +79,8 @@ if (!$recentOrdersResult) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Manage the hotel menu and food orders">
-  <title>Menu &amp; Orders | Starian Hotel Admin</title>
+  <meta name="description" content="Manage the hotel menu">
+  <title>Menu | Starian Hotel Admin</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/admin.css?v=<?php echo filemtime(__DIR__ . "/css/admin.css"); ?>">
   <script src="javascript/admin-search.js?v=20261118-menu-category-filter" defer></script>
@@ -126,7 +95,9 @@ if (!$recentOrdersResult) {
       <nav class="side-nav" aria-label="Admin navigation">
         <a href="index.php"><i class="fa-solid fa-house"></i>Dashboard</a>
         <a href="rooms.php"><i class="fa-solid fa-bed"></i>Rooms</a>
-        <a class="active" href="menu-orders.php" aria-current="page"><i class="fa-solid fa-utensils"></i>Menu / Orders</a>
+        <a class="active" href="menu-orders.php" aria-current="page"><i class="fa-solid fa-utensils"></i>Menu</a>
+        <a href="recent-orders.php"><i class="fa-solid fa-clock-rotate-left"></i>Recent Orders</a>
+        <a href="orders.php"><i class="fa-solid fa-receipt"></i>Orders</a>
         <a href="bookings.php"><i class="fa-regular fa-calendar-check"></i>Bookings</a>
         <a href="customers.php"><i class="fa-solid fa-users"></i>Customers</a>
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
@@ -154,8 +125,8 @@ if (!$recentOrdersResult) {
       <main class="page-content">
         <div class="page-heading">
           <div>
-            <h1>Food Menu &amp; Orders</h1>
-            <p>Manage menu items and customer orders.</p>
+            <h1>Food Menu</h1>
+            <p>Manage menu items offered to customers.</p>
           </div>
           <div class="heading-actions">
             <form class="search-box" role="search" data-table-search="menu-items-table">
@@ -330,75 +301,6 @@ if (!$recentOrdersResult) {
                 </tbody>
               </table>
             </div>
-          </section>
-          <section class="panel" id="orders">
-            <div class="panel-heading">
-              <h2>Recent Orders</h2><a href="orders.php">View all <i class="fa-solid fa-chevron-right"></i></a>
-            </div>
-
-            <div class="mini-orders">
-
-              <?php if ($recentOrdersResult->num_rows > 0): ?>
-
-                <?php while ($order = $recentOrdersResult->fetch_assoc()): ?>
-
-                  <div class="mini-order">
-
-                    <strong>
-                      <i class="fa-solid fa-user"></i>
-                      <?php
-                      echo htmlspecialchars(
-                        $order["fullname"] ?? "Unknown Customer",
-                        ENT_QUOTES,
-                        "UTF-8"
-                      );
-                      ?>
-                    </strong>
-
-                    <span>
-                      <?php
-                      $itemCount = (int) $order["total_items"];
-                      echo $itemCount . ($itemCount === 1 ? " item" : " items");
-                      ?>
-                    </span>
-
-                    <strong>
-                      KSh <?php echo number_format((float) $order["total_amount"], 2); ?>
-                    </strong>
-
-                    <span class="badge">
-                      <?php
-                      echo htmlspecialchars(
-                        ucfirst(str_replace("_", " ", $order["order_status"])),
-                        ENT_QUOTES,
-                        "UTF-8"
-                      );
-                      ?>
-                    </span>
-
-                    <small>
-                      Payment:
-                      <?php
-                      echo htmlspecialchars(
-                        ucfirst(str_replace("_", " ", $order["payment_status"])),
-                        ENT_QUOTES,
-                        "UTF-8"
-                      );
-                      ?>
-                    </small>
-
-                  </div>
-
-                <?php endwhile; ?>
-
-              <?php else: ?>
-
-                <p>No food orders have been placed yet.</p>
-
-              <?php endif; ?>
-
-            </div>
-
           </section>
         </div>
       </main>

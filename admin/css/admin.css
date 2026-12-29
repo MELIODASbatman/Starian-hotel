@@ -1824,7 +1824,7 @@ a {
 
 .menu-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -2913,6 +2913,30 @@ a {
 
 .notification-view-all:hover {
   background: #f5faff;
+}
+
+.notification-mark-all {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  cursor: pointer;
+}
+
+.notification-mark-all:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.notification-action-message {
+  margin: 0;
+  padding: 0 14px;
+  color: #d64040;
+  font-size: 10px;
+}
+
+.notification-action-message:empty {
+  display: none;
 }
 
 @media (max-width: 460px) {
@@ -4304,7 +4328,7 @@ a {
 
 /* Kitchen stock investigations */
 .stock-investigations-page .admin-shell {
-  padding-left: 0;
+  padding-left: 232px;
   padding-top: 0;
 }
 
@@ -4692,8 +4716,15 @@ a {
   }
 }
 
+@media (max-width: 1100px) {
+  .stock-investigations-page .admin-shell {
+    padding-left: 205px;
+  }
+}
+
 @media (max-width: 760px) {
   .stock-investigations-page .admin-shell {
+    padding-left: 0;
     padding-top: 0;
   }
 

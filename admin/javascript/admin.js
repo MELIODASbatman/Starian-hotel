@@ -31,6 +31,67 @@ if (notificationButton && notificationDropdown) {
   });
 }
 
+const markAllNotificationsForm = document.querySelector("[data-mark-all-notifications]");
+
+if (markAllNotificationsForm) {
+  markAllNotificationsForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const submitButton = markAllNotificationsForm.querySelector('button[type="submit"]');
+    const actionMessage = document.getElementById("notificationActionMessage");
+    if (!submitButton || !actionMessage || submitButton.disabled) {
+      return;
+    }
+
+    submitButton.disabled = true;
+    actionMessage.textContent = "";
+
+    try {
+      const response = await fetch(markAllNotificationsForm.action, {
+        method: "POST",
+        body: new FormData(markAllNotificationsForm),
+        headers: { Accept: "application/json" },
+        credentials: "same-origin"
+      });
+      const result = await response.json();
+
+      if (!response.ok || result.success !== true) {
+        throw new Error("The server could not mark notifications as read.");
+      }
+
+      const unreadCount = document.querySelector(".notification-dropdown-header span");
+      if (unreadCount) {
+        unreadCount.textContent = "0 unread";
+      }
+
+      if (notificationButton) {
+        notificationButton.setAttribute("aria-label", "Notifications");
+        const notificationDot = notificationButton.querySelector(".notification-dot");
+        if (notificationDot) {
+          notificationDot.remove();
+        }
+      }
+
+      const notificationBody = document.querySelector(".notification-dropdown-body");
+      if (notificationBody) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "notification-empty";
+        emptyMessage.textContent = "You're all caught up!";
+        notificationBody.replaceChildren(emptyMessage);
+      }
+
+      markAllNotificationsForm.remove();
+    } catch (error) {
+      actionMessage.textContent = "Unable to mark notifications as read. Please try again.";
+      console.error("Mark all notifications request failed.", error);
+    } finally {
+      if (submitButton.isConnected) {
+        submitButton.disabled = false;
+      }
+    }
+  });
+}
+
 document.querySelectorAll(".staff-toast").forEach(function (toast) {
   let isDismissing = false;
   let dismissTimer;

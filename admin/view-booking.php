@@ -88,7 +88,8 @@ $paymentBadgeClass = in_array($paymentStatus, ["pending", "unpaid"], true)
       <nav class="side-nav" aria-label="Admin navigation">
         <a href="index.php"><i class="fa-solid fa-house"></i>Dashboard</a>
         <a href="rooms.php"><i class="fa-solid fa-bed"></i>Rooms</a>
-        <a href="menu-orders.php"><i class="fa-solid fa-utensils"></i>Menu / Orders</a>
+        <a href="menu-orders.php"><i class="fa-solid fa-utensils"></i>Menu</a>
+        <a href="recent-orders.php"><i class="fa-solid fa-clock-rotate-left"></i>Recent Orders</a>
         <a class="active" href="bookings.php" aria-current="page"><i class="fa-regular fa-calendar-check"></i>Bookings</a>
         <a href="customers.php"><i class="fa-solid fa-users"></i>Customers</a>
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>

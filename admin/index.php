@@ -130,7 +130,8 @@ if ($sql) {
       <nav class="side-nav" aria-label="Admin navigation">
         <a class="active" href="index.php" aria-current="page"><i class="fa-solid fa-house"></i>Dashboard</a>
         <a href="rooms.php"><i class="fa-solid fa-bed"></i>Rooms</a>
-        <a href="menu-orders.php"><i class="fa-solid fa-utensils"></i>Menu / Orders</a>
+        <a href="menu-orders.php"><i class="fa-solid fa-utensils"></i>Menu</a>
+        <a href="recent-orders.php"><i class="fa-solid fa-clock-rotate-left"></i>Recent Orders</a>
         <a href="bookings.php"><i class="fa-regular fa-calendar-check"></i>Bookings</a>
         <a href="customers.php"><i class="fa-solid fa-users"></i>Customers</a>
         <a href="staff.php"><i class="fa-solid fa-user-group"></i>Staff</a>
@@ -221,7 +222,7 @@ if ($sql) {
                 <a class="quick-action" href="rooms.php"><i class="fa-solid fa-bed"></i><strong>Add Room</strong><small>Add new room</small></a>
                 <a class="quick-action" href="menu-orders.php"><i class="fa-solid fa-utensils"></i><strong>Add Menu Item</strong><small>Add food or drink</small></a>
                 <a class="quick-action" href="bookings.php"><i class="fa-regular fa-calendar-check"></i><strong>View Bookings</strong><small>Check all bookings</small></a>
-                <a class="quick-action" href="menu-orders.php#orders"><i class="fa-solid fa-bag-shopping"></i><strong>View Orders</strong><small>Check all orders</small></a>
+                <a class="quick-action" href="orders.php"><i class="fa-solid fa-bag-shopping"></i><strong>View Orders</strong><small>Check all orders</small></a>
                 <a class="quick-action" href="customers.php"><i class="fa-solid fa-user-group"></i><strong>Manage Customers</strong><small>View customer list</small></a>
               </div>
             </section>

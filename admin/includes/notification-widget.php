@@ -5,6 +5,7 @@ require_once __DIR__ . "/../../php/db.php";
 $notificationUnreadCount = 0;
 $notificationMessages = [];
 $notificationLoadFailed = false;
+$notificationReturnTo = basename($_SERVER["SCRIPT_NAME"] ?? "index.php");
 
 // Count unread contact messages and admin notifications
 $notificationCountResult = $conn->query("
@@ -38,6 +39,7 @@ $notificationListResult = $conn->query("
             CONCAT('New message from ', name) AS title,
             message,
             'contact' AS notification_type,
+            NULL AS related_id,
             created_at
         FROM contact_messages
         WHERE message_status = 'unread'
@@ -49,6 +51,7 @@ $notificationListResult = $conn->query("
             title,
             message,
             notification_type,
+            related_id,
             created_at
         FROM admin_notifications
         WHERE is_read = 0
@@ -102,9 +105,16 @@ if ($notificationListResult) {
         <?php foreach ($notificationMessages as $notification): ?>
           <a
             class="notification-item"
-            href="<?php echo $notification["notification_type"] === "contact"
-              ? "contact-messages.php"
-              : "view-notification.php?id=" . (int) $notification["id"]; ?>">
+            href="<?php
+                  if ($notification["notification_type"] === "contact") {
+                    echo "contact-messages.php";
+                  } elseif ($notification["notification_type"] === "food_delivered") {
+                    echo "recent-orders.php?notification_id=" . (int) $notification["id"]
+                      . "#order-" . (int) $notification["related_id"];
+                  } else {
+                    echo "view-notification.php?id=" . (int) $notification["id"];
+                  }
+                  ?>">
             <span class="notification-item-icon">
               <i
                 class="<?php
@@ -149,6 +159,17 @@ if ($notificationListResult) {
         <p class="notification-empty">You're all caught up!</p>
       <?php endif; ?>
     </div>
+
+    <?php if ($notificationUnreadCount > 0): ?>
+      <form class="notification-mark-all-form" action="mark-notifications-read.php" method="post" data-mark-all-notifications>
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["profile_csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
+        <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($notificationReturnTo, ENT_QUOTES, "UTF-8"); ?>">
+        <button class="notification-view-all notification-mark-all" type="submit">
+          Mark all as read
+        </button>
+        <p class="notification-action-message" id="notificationActionMessage" role="status" aria-live="polite"></p>
+      </form>
+    <?php endif; ?>
 
     <a class="notification-view-all" href="contact-messages.php">
       View all messages

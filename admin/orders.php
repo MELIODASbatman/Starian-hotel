@@ -182,11 +182,15 @@ if (!$deliveryRecordsResult) {
         </a>
 
         <a href="menu-orders.php">
-          <i class="fa-solid fa-utensils"></i>Menu / Orders
+          <i class="fa-solid fa-utensils"></i>Menu
+        </a>
+
+        <a href="recent-orders.php">
+          <i class="fa-solid fa-clock-rotate-left"></i>Recent Orders
         </a>
 
         <a class="active" href="orders.php" aria-current="page">
-          <i class="fa-solid fa-receipt"></i>Food Orders
+          <i class="fa-solid fa-receipt"></i>Orders
         </a>
 
         <a href="bookings.php">
